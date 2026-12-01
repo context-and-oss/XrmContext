@@ -17,21 +17,6 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
 
     public {{table.SchemaName}}() : base(EntityLogicalName) { }
     public {{table.SchemaName}}(Guid id) : base(EntityLogicalName, id) { }
-    {{~ for key in table.Keys ~}}
-    {{~ if key.HasConstructor ~}}
-
-    /// <summary>
-    /// Initializes a new {{table.SchemaName}} identified by the {{ key.DisplayName | xml_doc }} alternate key.
-    /// </summary>
-    {{~ for p in key.Parameters ~}}
-    /// <param name="{{p.Name}}">{{p.Name}} key value</param>
-    {{~ end ~}}
-    public {{table.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Type}} {{p.Name}}{{ end }}) : base(EntityLogicalName)
-    {
-        AltKey_{{key.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Name}}{{ end }});
-    }
-    {{~ end ~}}
-    {{~ end ~}}
 
     private string DebuggerDisplay => GetDebuggerDisplay("{{ table.PrimaryNameAttribute }}");
 
@@ -147,12 +132,14 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
     {{~ for p in key.Parameters ~}}
     /// <param name="{{p.Name}}">{{p.Name}} key value</param>
     {{~ end ~}}
-    public void AltKey_{{key.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Type}} {{p.Name}}{{ end }})
+    /// <returns>This {{table.SchemaName}}, to allow chaining</returns>
+    public {{table.SchemaName}} AltKey_{{key.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Type}} {{p.Name}}{{ end }})
     {
         KeyAttributes.Clear();
         {{~ for p in key.Parameters ~}}
         KeyAttributes["{{p.LogicalName}}"] = {{p.Value}};
         {{~ end ~}}
+        return this;
     }
 
     /// <summary>

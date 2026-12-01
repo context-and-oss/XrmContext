@@ -85,12 +85,11 @@ public static class ProxyClassMapper
     }
 
     /// <summary>
-    /// Maps alternate keys to template models. A constructor is only emitted for a key when its parameter type
-    /// signature is unique among the keys and does not clash with the existing <c>(Guid id)</c> constructor.
+    /// Maps alternate keys to template models with typed parameters for the key setter and retrieve methods.
     /// </summary>
     private static List<object> MapKeys(IEnumerable<AlternateKeyModel> keys)
     {
-        var mapped = keys
+        return keys
             .Select(k => new
             {
                 SchemaName = GenerationUtilities.SanitizeName(k.SchemaName),
@@ -108,24 +107,7 @@ public static class ProxyClassMapper
                 }).ToList(),
             })
             .Where(k => k.Parameters.Count > 0)
-            .ToList();
-
-        var signatureCounts = mapped
-            .GroupBy(k => string.Join(',', k.Parameters.Select(p => p.Type)), StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-
-        return mapped.Select(k =>
-        {
-            var signature = string.Join(',', k.Parameters.Select(p => p.Type));
-            var hasConstructor = signatureCounts[signature] == 1 && !string.Equals(signature, "Guid", StringComparison.Ordinal);
-            return (object)new
-            {
-                k.SchemaName,
-                k.DisplayName,
-                k.Parameters,
-                HasConstructor = hasConstructor,
-            };
-        }).ToList();
+            .ToList<object>();
     }
 
     private static string GetGetterSuffix(ColumnModel column, bool nullable)

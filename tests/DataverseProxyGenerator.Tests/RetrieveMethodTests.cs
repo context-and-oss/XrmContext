@@ -223,7 +223,7 @@ public sealed class RetrieveMethodTests
     }
 
     [Fact]
-    public async Task EntityClass_ShouldGenerateAlternateKeySetterAndConstructor()
+    public async Task EntityClass_ShouldGenerateChainableAlternateKeySetter()
     {
         // Arrange
         var name = new StringColumnModel { SchemaName = "Name", LogicalName = "name", DisplayName = "Name", MaxLength = 100 };
@@ -234,17 +234,17 @@ public sealed class RetrieveMethodTests
         var content = await GenerateAccountAsync(table);
 
         // Assert
-        content.Should().Contain("public Account(string Name, account_category Category) : base(EntityLogicalName)");
-        content.Should().Contain("AltKey_NameCategoryKey(Name, Category);");
-        content.Should().Contain("public void AltKey_NameCategoryKey(string Name, account_category Category)");
+        content.Should().Contain("public Account AltKey_NameCategoryKey(string Name, account_category Category)");
         content.Should().Contain("KeyAttributes.Clear();");
         content.Should().Contain("KeyAttributes[\"name\"] = Name;");
         content.Should().Contain("KeyAttributes[\"category\"] = new OptionSetValue((int)Category);");
+        content.Should().Contain("return this;");
         content.Should().Contain("[\"category\"] = new OptionSetValue((int)Category),");
+        content.Should().NotContain("public Account(string Name");
     }
 
     [Fact]
-    public async Task EntityClass_ShouldSkipAlternateKeyConstructor_WhenSignatureIsAmbiguous()
+    public async Task EntityClass_ShouldGenerateAlternateKeySetterForEveryKey_WhenSignaturesOverlap()
     {
         // Arrange
         var name = new StringColumnModel { SchemaName = "Name", LogicalName = "name", DisplayName = "Name", MaxLength = 100 };
@@ -260,12 +260,9 @@ public sealed class RetrieveMethodTests
         var content = await GenerateAccountAsync(table);
 
         // Assert
-        content.Should().NotContain("public Account(string Name)");
-        content.Should().NotContain("public Account(string Code)");
-        content.Should().NotContain("public Account(Guid ExternalId)");
-        content.Should().Contain("public void AltKey_NameKey(string Name)");
-        content.Should().Contain("public void AltKey_CodeKey(string Code)");
-        content.Should().Contain("public void AltKey_ExternalIdKey(Guid ExternalId)");
+        content.Should().Contain("public Account AltKey_NameKey(string Name)");
+        content.Should().Contain("public Account AltKey_CodeKey(string Code)");
+        content.Should().Contain("public Account AltKey_ExternalIdKey(Guid ExternalId)");
     }
 
     private static TableModel CreateAccount(ColumnModel[] columns, params AlternateKeyModel[] keys) => new()
