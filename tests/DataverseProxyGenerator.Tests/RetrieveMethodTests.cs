@@ -221,4 +221,73 @@ public sealed class RetrieveMethodTests
         file.Content.Should().Contain("[\"new_accountnumber\"] = AccountNumber");
         file.Content.Should().Contain("return service.Retrieve(keyedEntityReference, columns);");
     }
+
+    [Fact]
+    public async Task EntityClass_ShouldGenerateAlternateKeySetterAndConstructor()
+    {
+        // Arrange
+        var name = new StringColumnModel { SchemaName = "Name", LogicalName = "name", DisplayName = "Name", MaxLength = 100 };
+        var category = new EnumColumnModel { SchemaName = "Category", LogicalName = "category", DisplayName = "Category", OptionsetName = "account_category" };
+        var table = CreateAccount([name, category], new AlternateKeyModel { SchemaName = "NameCategoryKey", DisplayName = "Name Category", KeyAttributes = [name, category] });
+
+        // Act
+        var content = await GenerateAccountAsync(table);
+
+        // Assert
+        content.Should().Contain("public Account(string Name, account_category Category) : base(EntityLogicalName)");
+        content.Should().Contain("AltKey_NameCategoryKey(Name, Category);");
+        content.Should().Contain("public void AltKey_NameCategoryKey(string Name, account_category Category)");
+        content.Should().Contain("KeyAttributes.Clear();");
+        content.Should().Contain("KeyAttributes[\"name\"] = Name;");
+        content.Should().Contain("KeyAttributes[\"category\"] = new OptionSetValue((int)Category);");
+        content.Should().Contain("[\"category\"] = new OptionSetValue((int)Category),");
+    }
+
+    [Fact]
+    public async Task EntityClass_ShouldSkipAlternateKeyConstructor_WhenSignatureIsAmbiguous()
+    {
+        // Arrange
+        var name = new StringColumnModel { SchemaName = "Name", LogicalName = "name", DisplayName = "Name", MaxLength = 100 };
+        var code = new StringColumnModel { SchemaName = "Code", LogicalName = "code", DisplayName = "Code", MaxLength = 100 };
+        var externalId = new LookupColumnModel { SchemaName = "ExternalId", LogicalName = "externalid", DisplayName = "External Id", TargetTable = "contact" };
+        var table = CreateAccount(
+            [name, code, externalId],
+            new AlternateKeyModel { SchemaName = "NameKey", DisplayName = "Name", KeyAttributes = [name] },
+            new AlternateKeyModel { SchemaName = "CodeKey", DisplayName = "Code", KeyAttributes = [code] },
+            new AlternateKeyModel { SchemaName = "ExternalIdKey", DisplayName = "External Id", KeyAttributes = [externalId] });
+
+        // Act
+        var content = await GenerateAccountAsync(table);
+
+        // Assert
+        content.Should().NotContain("public Account(string Name)");
+        content.Should().NotContain("public Account(string Code)");
+        content.Should().NotContain("public Account(Guid ExternalId)");
+        content.Should().Contain("public void AltKey_NameKey(string Name)");
+        content.Should().Contain("public void AltKey_CodeKey(string Code)");
+        content.Should().Contain("public void AltKey_ExternalIdKey(Guid ExternalId)");
+    }
+
+    private static TableModel CreateAccount(ColumnModel[] columns, params AlternateKeyModel[] keys) => new()
+    {
+        SchemaName = "Account",
+        LogicalName = "account",
+        DisplayName = "Account",
+        EntityTypeCode = 1,
+        PrimaryNameAttribute = "name",
+        PrimaryIdAttribute = "accountid",
+        Columns = columns,
+        Keys = keys,
+    };
+
+    private static async Task<string> GenerateAccountAsync(TableModel table)
+    {
+        var files = new CSharpProxyGenerator().GenerateCodeAsync(
+            [table],
+            [],
+            new XrmGenerationConfig("Output", "TestNamespace", "TestContextName", new Dictionary<string, IReadOnlyList<string>>(StringComparer.InvariantCulture).AsReadOnly()));
+        var file = await files.FirstOrDefaultAsync(f => f.Filename.EndsWith("Account.cs", StringComparison.InvariantCulture));
+        file.Should().NotBeNull();
+        return file!.Content;
+    }
 }

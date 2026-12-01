@@ -17,6 +17,21 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
 
     public {{table.SchemaName}}() : base(EntityLogicalName) { }
     public {{table.SchemaName}}(Guid id) : base(EntityLogicalName, id) { }
+    {{~ for key in table.Keys ~}}
+    {{~ if key.HasConstructor ~}}
+
+    /// <summary>
+    /// Initializes a new {{table.SchemaName}} identified by the {{ key.DisplayName | xml_doc }} alternate key.
+    /// </summary>
+    {{~ for p in key.Parameters ~}}
+    /// <param name="{{p.Name}}">{{p.Name}} key value</param>
+    {{~ end ~}}
+    public {{table.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Type}} {{p.Name}}{{ end }}) : base(EntityLogicalName)
+    {
+        AltKey_{{key.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Name}}{{ end }});
+    }
+    {{~ end ~}}
+    {{~ end ~}}
 
     private string DebuggerDisplay => GetDebuggerDisplay("{{ table.PrimaryNameAttribute }}");
 
@@ -127,20 +142,34 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
     {{~ for key in table.Keys ~}}
 
     /// <summary>
+    /// Sets the key attributes of this {{table.SchemaName}} to the {{ key.DisplayName | xml_doc }} alternate key, replacing any existing key attributes.
+    /// </summary>
+    {{~ for p in key.Parameters ~}}
+    /// <param name="{{p.Name}}">{{p.Name}} key value</param>
+    {{~ end ~}}
+    public void AltKey_{{key.SchemaName}}({{ for p in key.Parameters }}{{ if !for.first }}, {{ end }}{{p.Type}} {{p.Name}}{{ end }})
+    {
+        KeyAttributes.Clear();
+        {{~ for p in key.Parameters ~}}
+        KeyAttributes["{{p.LogicalName}}"] = {{p.Value}};
+        {{~ end ~}}
+    }
+
+    /// <summary>
     /// Retrieves the {{table.SchemaName}} using the {{ key.DisplayName | xml_doc }} alternate key.
     /// </summary>
     /// <param name="service">Organization service</param>
-    {{~ for attr in key.KeyAttributes ~}}
-    /// <param name="{{attr.SchemaName}}">{{attr.SchemaName}} key value</param>
+    {{~ for p in key.Parameters ~}}
+    /// <param name="{{p.Name}}">{{p.Name}} key value</param>
     {{~ end ~}}
     /// <param name="columns">Expressions that specify columns to retrieve</param>
     /// <returns>The retrieved {{table.SchemaName}}</returns>
-    public static {{table.SchemaName}} Retrieve_{{key.SchemaName}}(IOrganizationService service{{ for attr in key.KeyAttributes }}, {{ if attr.TypeName == "StringColumnModel" || attr.TypeName == "MemoColumnModel" }}string{{ else if attr.TypeName == "IntegerColumnModel" }}int{{ else if attr.TypeName == "BigIntColumnModel" }}long{{ else if attr.TypeName == "BooleanColumnModel" }}bool{{ else if attr.TypeName == "DateTimeColumnModel" }}DateTime{{ else if attr.TypeName == "DecimalColumnModel" }}decimal{{ else if attr.TypeName == "DoubleColumnModel" }}double{{ else if attr.TypeName == "MoneyColumnModel" }}decimal{{ else if attr.TypeName == "EnumColumnModel" }}{{ attr.OptionsetName }}{{ else if attr.TypeName == "LookupColumnModel" }}Guid{{ else if attr.TypeName == "FileColumnModel" || attr.TypeName == "ImageColumnModel" }}byte[]{{ else if attr.TypeName == "PrimaryIdColumnModel" }}Guid{{ else if attr.TypeName == "UniqueIdentifierColumnModel" }}Guid{{ else if attr.TypeName == "BooleanManagedColumnModel" }}Bool{{ else if attr.TypeName == "ManagedColumnModel" }}{{attr.FullReturnType}}{{ else }}object{{ end }} {{attr.SchemaName}}{{ end }}, params Expression<Func<{{table.SchemaName}}, {{ if nullable_types }}object?{{ else }}object{{ end }}>>[] columns)
+    public static {{table.SchemaName}} Retrieve_{{key.SchemaName}}(IOrganizationService service{{ for p in key.Parameters }}, {{p.Type}} {{p.Name}}{{ end }}, params Expression<Func<{{table.SchemaName}}, {{ if nullable_types }}object?{{ else }}object{{ end }}>>[] columns)
     {
         var keyedEntityReference = new EntityReference(EntityLogicalName, new KeyAttributeCollection
         {
-            {{~ for attr in key.KeyAttributes ~}}
-            ["{{attr.LogicalName}}"] = {{attr.SchemaName}},
+            {{~ for p in key.Parameters ~}}
+            ["{{p.LogicalName}}"] = {{p.Value}},
             {{~ end ~}}
         });
 

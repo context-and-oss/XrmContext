@@ -27,6 +27,15 @@ public partial class prefix_case : ExtendedEntity
     public prefix_case() : base(EntityLogicalName) { }
     public prefix_case(Guid id) : base(EntityLogicalName, id) { }
 
+    /// <summary>
+    /// Initializes a new prefix_case identified by the Amount &lt;key&gt; &amp; more alternate key.
+    /// </summary>
+    /// <param name="prefix_Amount">prefix_Amount key value</param>
+    public prefix_case(string prefix_Amount) : base(EntityLogicalName)
+    {
+        AltKey_prefix_amountkey(prefix_Amount);
+    }
+
     private string DebuggerDisplay => GetDebuggerDisplay("prefix_name");
 
     [AttributeLogicalName("prefix_caseid")]
@@ -75,6 +84,16 @@ public partial class prefix_case : ExtendedEntity
     public static prefix_case Retrieve(IOrganizationService service, Guid id, params Expression<Func<prefix_case, object?>>[] columns)
     {
         return service.Retrieve(id, columns);
+    }
+
+    /// <summary>
+    /// Sets the key attributes of this prefix_case to the Amount &lt;key&gt; &amp; more alternate key, replacing any existing key attributes.
+    /// </summary>
+    /// <param name="prefix_Amount">prefix_Amount key value</param>
+    public void AltKey_prefix_amountkey(string prefix_Amount)
+    {
+        KeyAttributes.Clear();
+        KeyAttributes["prefix_amount"] = prefix_Amount;
     }
 
     /// <summary>
