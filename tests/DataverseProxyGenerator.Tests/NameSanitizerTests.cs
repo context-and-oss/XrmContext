@@ -4,6 +4,23 @@ namespace DataverseProxyGenerator.Tests;
 
 public class NameSanitizerTests
 {
+    [Theory]
+    [InlineData("new", true, "@new")]
+    [InlineData("New", false, "New")]
+    [InlineData("NEW", false, "NEW")]
+    [InlineData("class", true, "@class")]
+    [InlineData("Class", false, "Class")]
+    [InlineData("CLASS", false, "CLASS")]
+    [InlineData("event", true, "@event")]
+    [InlineData("Event", false, "Event")]
+    [InlineData("EVENT", false, "EVENT")]
+    public void KeywordHandling_IsCaseSensitive(string name, bool isKeyword, string expectedName)
+    {
+        Assert.Equal(isKeyword, NameSanitizer.IsReservedKeyword(name));
+        Assert.Equal(expectedName, NameSanitizer.SanitizeName(name));
+        Assert.Equal(expectedName, NameSanitizer.SanitizeEnumOptionName(name, 1));
+    }
+
     [Fact]
     public void SanitizeEnumOptionName_WithPlusCharacter_RemovesCharacter()
     {

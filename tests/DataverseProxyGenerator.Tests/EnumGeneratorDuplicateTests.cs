@@ -6,6 +6,36 @@ namespace DataverseProxyGenerator.Tests;
 
 public class EnumGeneratorDuplicateTests
 {
+    [Theory]
+    [InlineData("New", "New")]
+    [InlineData("NEW", "NEW")]
+    [InlineData("new", "@new")]
+    [InlineData("Class", "Class")]
+    [InlineData("class", "@class")]
+    public async Task Generate_WithKeywordLikeLabel_EscapesOnlyExactKeyword(string label, string expectedName)
+    {
+        var generator = new DataverseProxyGenerator.Core.Generation.Generators.EnumGenerator();
+        var context = new GenerationContext
+        {
+            Templates = new EmbeddedTemplateProvider(),
+            Namespace = "TestNamespace",
+            Version = "1.0.0",
+        };
+        var enumColumn = new EnumColumnModel
+        {
+            LogicalName = "status",
+            SchemaName = "Status",
+            DisplayName = "Status",
+            OptionsetName = "TestOptionSet",
+            OptionsetValues = new Dictionary<int, string> { { 1, label } },
+        };
+
+        var result = await generator.GenerateAsync(enumColumn, context).ToListAsync();
+
+        var generatedCode = Assert.Single(result).Content;
+        Assert.Contains($"    {expectedName} = 1,", generatedCode, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Generate_WithDuplicateLabels_ProducesUniqueEnumNames()
     {

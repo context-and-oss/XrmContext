@@ -100,13 +100,13 @@ public static class NameSanitizer
     }
 
     /// <summary>
-    /// Checks if a string is a C# reserved keyword.
+    /// Checks if a string is a C# reserved keyword using case-sensitive comparison.
     /// </summary>
     /// <param name="name">The name to check.</param>
     /// <returns>True if the name is a reserved keyword.</returns>
     public static bool IsReservedKeyword(string name)
     {
-        return ReservedKeywords.Contains(name, StringComparer.OrdinalIgnoreCase);
+        return ReservedKeywords.Contains(name, StringComparer.Ordinal);
     }
 
     /// <summary>
