@@ -32,6 +32,7 @@ Create an `appsettings.json` file in the root of your repository with your XrmCo
     "DeprecatedPrefix": "ZZ_",
     "SingleFile": false,
     "GenerateCustomApis": true,
+    "NullableTypes": true,
     "IntersectMapping": {
       "ICustomer": ["account", "contact"]
     },
@@ -80,8 +81,11 @@ dotnet xrmcontext --namespace MyCompany.CRM
 | `DeprecatedPrefix` | `string` | Prefix for marking deprecated attributes | No |
 | `SingleFile` | `bool` | Output all classes to a single file | No (default: false) |
 | `GenerateCustomApis` | `bool` | Generate custom API classes | No (default: true) |
+| `NullableTypes` | `bool` | Emit nullable reference type annotations. Value type columns (including GUIDs and single-value enums) remain nullable when false | No (default: true) |
 | `IntersectMapping` | `object` | Map interface names to arrays of entity logical names | No |
 | `LabelMapping` | `object` | Map unicode characters to readable strings in labels | No |
+
+Generated value-type column properties, including the endpoint GUIDs in native many-to-many (N:N) relationship tables, remain nullable even when `NullableTypes` is `false`, because an SDK entity may omit columns that were not requested. Here, `null` can mean "not loaded into this object"; it does not imply that a persisted relationship can have a missing endpoint.
 
 ## Features
 
