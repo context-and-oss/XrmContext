@@ -79,7 +79,7 @@ public static class ProxyClassMapper
             {
                 SchemaName = candidateName,
                 CSharpType = TypeSignatureHelper.GetPropertyTypeSignature(sanitizedColumn, nullable),
-                GetterSuffix = GetGetterSuffix(sanitizedColumn, nullable),
+                GetterSuffix = string.Empty,
             };
         });
     }
@@ -108,18 +108,5 @@ public static class ProxyClassMapper
             })
             .Where(k => k.Parameters.Count > 0)
             .ToList<object>();
-    }
-
-    private static string GetGetterSuffix(ColumnModel column, bool nullable)
-    {
-        if (nullable)
-            return string.Empty;
-
-        return column switch
-        {
-            MoneyColumnModel => " ?? default",
-            EnumColumnModel { IsMultiSelect: false } => " ?? default",
-            _ => string.Empty,
-        };
     }
 }

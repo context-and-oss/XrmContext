@@ -120,7 +120,7 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
     /// <param name="id">Id of {{table.SchemaName}} to retrieve</param>
     /// <param name="columns">Expressions that specify columns to retrieve</param>
     /// <returns>The retrieved {{table.SchemaName}}</returns>
-    public static {{table.SchemaName}} Retrieve(IOrganizationService service, Guid id, params Expression<Func<{{table.SchemaName}}, {{ if nullable_types }}object?{{ else }}object{{ end }}>>[] columns)
+    public static {{table.SchemaName}} Retrieve(IOrganizationService service, Guid id, params Expression<Func<{{table.SchemaName}}, object?>>[] columns)
     {
         return service.Retrieve(id, columns);
     }
@@ -151,7 +151,7 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
     {{~ end ~}}
     /// <param name="columns">Expressions that specify columns to retrieve</param>
     /// <returns>The retrieved {{table.SchemaName}}</returns>
-    public static {{table.SchemaName}} Retrieve_{{key.SchemaName}}(IOrganizationService service{{ for p in key.Parameters }}, {{p.Type}} {{p.Name}}{{ end }}, params Expression<Func<{{table.SchemaName}}, {{ if nullable_types }}object?{{ else }}object{{ end }}>>[] columns)
+    public static {{table.SchemaName}} Retrieve_{{key.SchemaName}}(IOrganizationService service{{ for p in key.Parameters }}, {{p.Type}} {{p.Name}}{{ end }}, params Expression<Func<{{table.SchemaName}}, object?>>[] columns)
     {
         var keyedEntityReference = new EntityReference(EntityLogicalName, new KeyAttributeCollection
         {
