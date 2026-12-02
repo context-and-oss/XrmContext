@@ -39,6 +39,52 @@ public sealed class NullabilityTests
     }
 
     [Theory]
+    [InlineData("Count", "int")]
+    [InlineData("CreatedOn", "DateTime")]
+    [InlineData("Amount", "decimal")]
+    [InlineData("Status", "StatusSet")]
+    [InlineData("Name", "string")]
+    [InlineData("ContactId", "Guid")]
+    public void AlternateKeyParameters_RemainNonNullable(string schemaName, string expectedType)
+    {
+        var column = CreateColumns().Single(c => c.SchemaName == schemaName);
+
+        Assert.Equal(expectedType, TypeSignatureHelper.GetKeyParameterTypeSignature(column));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task GeneratedAlternateKeyParameters_RemainNonNullable(bool nullableTypes, bool singleFile)
+    {
+        var table = CreateTable();
+        table = table with
+        {
+            Keys = new[]
+            {
+                new AlternateKeyModel
+                {
+                    SchemaName = "TypedKey",
+                    DisplayName = "Typed Key",
+                    KeyAttributes = table.Columns.Where(c => c.SchemaName is "Count" or "CreatedOn" or "Amount" or "Status" or "Name" or "ContactId").ToList(),
+                },
+            },
+        };
+        var files = await Generate(table, nullableTypes, singleFile, includeInterface: false);
+        var content = string.Join("\n", files.Select(f => f.Content));
+        const string parameters = "int Count, DateTime CreatedOn, decimal Amount, StatusSet Status, string Name, Guid ContactId";
+
+        Assert.Contains($"public TestEntity AltKey_TypedKey({parameters})", content, StringComparison.Ordinal);
+        Assert.Contains($"public static TestEntity Retrieve_TypedKey(IOrganizationService service, {parameters}, params Expression<Func<TestEntity, object?>>[] columns)", content, StringComparison.Ordinal);
+        Assert.Contains("public int? Count", content, StringComparison.Ordinal);
+        Assert.Contains("public DateTime? CreatedOn", content, StringComparison.Ordinal);
+        Assert.Contains("public decimal? Amount", content, StringComparison.Ordinal);
+        Assert.Contains("public StatusSet? Status", content, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(true, "string?", "EntityReference?", "ManagedProperty<EntityReference?>")]
     [InlineData(false, "string", "EntityReference", "ManagedProperty<EntityReference>")]
     public void NullableTypes_OnlyControlsReferenceTypeAnnotations(bool nullableTypes, string stringType, string lookupType, string managedLookupType)

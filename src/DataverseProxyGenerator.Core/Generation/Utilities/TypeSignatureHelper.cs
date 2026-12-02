@@ -49,9 +49,11 @@ public static class TypeSignatureHelper
         return column switch
         {
             LookupColumnModel => "Guid",
-            EnumColumnModel { IsMultiSelect: false } or StringColumnModel or IntegerColumnModel
-                or DateTimeColumnModel or DecimalColumnModel
-                => GetPropertyTypeSignature(column, nullable: false),
+            EnumColumnModel { IsMultiSelect: false } enumColumn => NameSanitizer.SanitizeName(enumColumn.OptionsetName, "UnknownOptionSet"),
+            StringColumnModel => "string",
+            IntegerColumnModel => "int",
+            DateTimeColumnModel => "DateTime",
+            DecimalColumnModel => "decimal",
             _ => "object",
         };
     }
