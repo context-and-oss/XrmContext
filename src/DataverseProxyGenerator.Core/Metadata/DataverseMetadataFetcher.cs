@@ -21,6 +21,7 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
 
     public async Task<IEnumerable<TableModel>> FetchMetadataAsync()
     {
+        var baseLanguageCode = await GetBaseLanguageCodeAsync();
         var tables = new List<TableModel>();
 
         // Fetch from solutions
@@ -44,11 +45,21 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         // Merge all metadata
         foreach (var metadata in allMetadata)
         {
-            var table = BuildTableModelFromMetadata(logicalNameToMetadata, metadata);
+            var table = BuildTableModelFromMetadata(logicalNameToMetadata, metadata, baseLanguageCode);
             tables.Add(table);
         }
 
         return tables;
+    }
+
+    private async Task<int> GetBaseLanguageCodeAsync()
+    {
+        var query = new QueryExpression("organization")
+        {
+            ColumnSet = new ColumnSet("languagecode"),
+        };
+        var organizations = await serviceClient.RetrieveMultipleAsync(query);
+        return organizations.Entities.Single().GetAttributeValue<int>("languagecode");
     }
 
     private async Task<List<EntityMetadata>> GetEntityMetadataFromSolutionsAsync()
@@ -171,14 +182,14 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         return entityResponse.EntityMetadata;
     }
 
-    private TableModel BuildTableModelFromMetadata(Dictionary<string, EntityMetadata> logicalNameToMetadata, EntityMetadata entityMetadata)
+    private TableModel BuildTableModelFromMetadata(Dictionary<string, EntityMetadata> logicalNameToMetadata, EntityMetadata entityMetadata, int baseLanguageCode)
     {
         var table = new TableModel
         {
             LogicalName = entityMetadata.LogicalName,
             SchemaName = entityMetadata.SchemaName,
-            DisplayName = ApplyLabelMapping(entityMetadata.DisplayName?.UserLocalizedLabel?.Label ?? entityMetadata.LogicalName),
-            Description = entityMetadata.Description?.UserLocalizedLabel?.Label ?? string.Empty,
+            DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(entityMetadata.DisplayName, baseLanguageCode) ?? entityMetadata.LogicalName),
+            Description = GetBaseLanguageLabel(entityMetadata.Description, baseLanguageCode) ?? string.Empty,
             EntityTypeCode = entityMetadata.ObjectTypeCode ?? 0,
             PrimaryNameAttribute = entityMetadata.PrimaryNameAttribute,
             PrimaryIdAttribute = entityMetadata.PrimaryIdAttribute,
@@ -194,44 +205,44 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
 
         foreach (var attr in validAttributes)
         {
-            var column = BuildColumnModel(attr);
+            var column = BuildColumnModel(attr, baseLanguageCode);
             if (column != null)
             {
                 table.Columns.Add(column);
             }
         }
 
-        AddPrimaryIdColumn(table, entityMetadata);
+        AddPrimaryIdColumn(table, entityMetadata, baseLanguageCode);
 
         MapRelationships(logicalNameToMetadata, entityMetadata, table);
 
-        MapAlternateKeys(entityMetadata, table);
+        MapAlternateKeys(entityMetadata, table, baseLanguageCode);
 
         return table;
     }
 
-    private ColumnModel? BuildColumnModel(AttributeMetadata attr)
+    private ColumnModel? BuildColumnModel(AttributeMetadata attr, int baseLanguageCode)
     {
         ColumnModel? column = attr switch
         {
-            StringAttributeMetadata stringAttr => BuildStringColumn(stringAttr),
-            MemoAttributeMetadata memoAttr => BuildMemoColumn(memoAttr),
-            IntegerAttributeMetadata intAttr => BuildIntegerColumn(intAttr),
-            BigIntAttributeMetadata bigIntAttr => BuildBigIntColumn(bigIntAttr),
-            BooleanAttributeMetadata boolAttr => BuildBooleanColumn(boolAttr),
-            DateTimeAttributeMetadata dateAttr => BuildDateTimeColumn(dateAttr),
-            DecimalAttributeMetadata decAttr => BuildDecimalColumn(decAttr),
-            DoubleAttributeMetadata dblAttr => BuildDoubleColumn(dblAttr),
-            MoneyAttributeMetadata moneyAttr => BuildMoneyColumn(moneyAttr),
-            EnumAttributeMetadata enumAttribute when enumAttribute.AttributeType == AttributeTypeCode.EntityName => BuildStringColumn(enumAttribute),
-            EnumAttributeMetadata enumAttr => BuildEnumColumn(enumAttr),
-            LookupAttributeMetadata lookupAttr when lookupAttr.AttributeType == AttributeTypeCode.PartyList => BuildPartyListColumn(lookupAttr),
-            LookupAttributeMetadata lookupAttr => BuildLookupColumn(lookupAttr),
-            FileAttributeMetadata fileAttr => BuildFileColumn(fileAttr),
-            ImageAttributeMetadata imageAttr => BuildImageColumn(imageAttr),
-            ManagedPropertyAttributeMetadata managedAttr => BuildManagedPropertyColumn(managedAttr),
-            UniqueIdentifierAttributeMetadata uniqueAttr => BuildUniqueIdentifierColumn(uniqueAttr),
-            AttributeMetadata attrAttr when attrAttr.AttributeType == AttributeTypeCode.Uniqueidentifier => BuildUniqueIdentifierColumn(attrAttr),
+            StringAttributeMetadata stringAttr => BuildStringColumn(stringAttr, baseLanguageCode),
+            MemoAttributeMetadata memoAttr => BuildMemoColumn(memoAttr, baseLanguageCode),
+            IntegerAttributeMetadata intAttr => BuildIntegerColumn(intAttr, baseLanguageCode),
+            BigIntAttributeMetadata bigIntAttr => BuildBigIntColumn(bigIntAttr, baseLanguageCode),
+            BooleanAttributeMetadata boolAttr => BuildBooleanColumn(boolAttr, baseLanguageCode),
+            DateTimeAttributeMetadata dateAttr => BuildDateTimeColumn(dateAttr, baseLanguageCode),
+            DecimalAttributeMetadata decAttr => BuildDecimalColumn(decAttr, baseLanguageCode),
+            DoubleAttributeMetadata dblAttr => BuildDoubleColumn(dblAttr, baseLanguageCode),
+            MoneyAttributeMetadata moneyAttr => BuildMoneyColumn(moneyAttr, baseLanguageCode),
+            EnumAttributeMetadata enumAttribute when enumAttribute.AttributeType == AttributeTypeCode.EntityName => BuildStringColumn(enumAttribute, baseLanguageCode),
+            EnumAttributeMetadata enumAttr => BuildEnumColumn(enumAttr, baseLanguageCode),
+            LookupAttributeMetadata lookupAttr when lookupAttr.AttributeType == AttributeTypeCode.PartyList => BuildPartyListColumn(lookupAttr, baseLanguageCode),
+            LookupAttributeMetadata lookupAttr => BuildLookupColumn(lookupAttr, baseLanguageCode),
+            FileAttributeMetadata fileAttr => BuildFileColumn(fileAttr, baseLanguageCode),
+            ImageAttributeMetadata imageAttr => BuildImageColumn(imageAttr, baseLanguageCode),
+            ManagedPropertyAttributeMetadata managedAttr => BuildManagedPropertyColumn(managedAttr, baseLanguageCode),
+            UniqueIdentifierAttributeMetadata uniqueAttr => BuildUniqueIdentifierColumn(uniqueAttr, baseLanguageCode),
+            AttributeMetadata attrAttr when attrAttr.AttributeType == AttributeTypeCode.Uniqueidentifier => BuildUniqueIdentifierColumn(attrAttr, baseLanguageCode),
             _ => null,
         };
 
@@ -239,15 +250,20 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         {
             column = column with
             {
-                IsObsolete =
-                    !string.IsNullOrEmpty(column.DisplayName) &&
-                    !string.IsNullOrEmpty(config.DeprecatedPrefix) &&
-                    column.DisplayName.StartsWith(config.DeprecatedPrefix, StringComparison.OrdinalIgnoreCase),
+                IsObsolete = IsDeprecatedDisplayName(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode)),
             };
         }
 
         return column;
     }
+
+    private static string? GetBaseLanguageLabel(Label? label, int baseLanguageCode) =>
+        label?.LocalizedLabels?.FirstOrDefault(localized => localized.LanguageCode == baseLanguageCode)?.Label;
+
+    private bool IsDeprecatedDisplayName(string? displayName) =>
+        !string.IsNullOrEmpty(displayName) &&
+        !string.IsNullOrEmpty(config.DeprecatedPrefix) &&
+        ApplyLabelMapping(displayName).StartsWith(config.DeprecatedPrefix, StringComparison.OrdinalIgnoreCase);
 
     private string ApplyLabelMapping(string label)
     {
@@ -263,7 +279,7 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         return label;
     }
 
-    private void AddPrimaryIdColumn(TableModel table, EntityMetadata entityMetadata)
+    private void AddPrimaryIdColumn(TableModel table, EntityMetadata entityMetadata, int baseLanguageCode)
     {
         var primaryIdAttribute = Array.Find(entityMetadata.Attributes, x => x.LogicalName == entityMetadata.PrimaryIdAttribute);
 
@@ -271,112 +287,105 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         {
             LogicalName = entityMetadata.PrimaryIdAttribute,
             SchemaName = primaryIdAttribute?.SchemaName ?? entityMetadata.PrimaryIdAttribute,
-            DisplayName = ApplyLabelMapping(primaryIdAttribute?.DisplayName?.UserLocalizedLabel?.Label ?? entityMetadata.PrimaryIdAttribute),
-            IsObsolete = !string.IsNullOrEmpty(entityMetadata.PrimaryNameAttribute) &&
-                         !string.IsNullOrEmpty(config.DeprecatedPrefix) &&
-                         entityMetadata.PrimaryNameAttribute.StartsWith(config.DeprecatedPrefix, StringComparison.OrdinalIgnoreCase),
+            DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(primaryIdAttribute?.DisplayName, baseLanguageCode) ?? entityMetadata.PrimaryIdAttribute),
+            IsObsolete = IsDeprecatedDisplayName(GetBaseLanguageLabel(primaryIdAttribute?.DisplayName, baseLanguageCode)),
         };
         table.Columns.Add(primaryIdColumn);
     }
 
-    private StringColumnModel BuildStringColumn(StringAttributeMetadata attr) => new StringColumnModel
+    private StringColumnModel BuildStringColumn(StringAttributeMetadata attr, int baseLanguageCode) => new StringColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         MaxLength = attr.MaxLength,
     };
 
-    private StringColumnModel BuildStringColumn(EnumAttributeMetadata attr) => new StringColumnModel
+    private StringColumnModel BuildStringColumn(EnumAttributeMetadata attr, int baseLanguageCode) => new StringColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private MemoColumnModel BuildMemoColumn(MemoAttributeMetadata attr) => new MemoColumnModel
+    private MemoColumnModel BuildMemoColumn(MemoAttributeMetadata attr, int baseLanguageCode) => new MemoColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         MaxLength = attr.MaxLength,
     };
 
-    private IntegerColumnModel BuildIntegerColumn(IntegerAttributeMetadata attr) => new IntegerColumnModel
+    private IntegerColumnModel BuildIntegerColumn(IntegerAttributeMetadata attr, int baseLanguageCode) => new IntegerColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         Min = attr.MinValue ?? int.MinValue,
         Max = attr.MaxValue ?? int.MaxValue,
     };
 
-    private BigIntColumnModel BuildBigIntColumn(BigIntAttributeMetadata attr) => new BigIntColumnModel
+    private BigIntColumnModel BuildBigIntColumn(BigIntAttributeMetadata attr, int baseLanguageCode) => new BigIntColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private BooleanColumnModel BuildBooleanColumn(BooleanAttributeMetadata attr) => new BooleanColumnModel
+    private BooleanColumnModel BuildBooleanColumn(BooleanAttributeMetadata attr, int baseLanguageCode) => new BooleanColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private DateTimeColumnModel BuildDateTimeColumn(DateTimeAttributeMetadata attr) => new DateTimeColumnModel
+    private DateTimeColumnModel BuildDateTimeColumn(DateTimeAttributeMetadata attr, int baseLanguageCode) => new DateTimeColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private DecimalColumnModel BuildDecimalColumn(DecimalAttributeMetadata attr) => new DecimalColumnModel
+    private DecimalColumnModel BuildDecimalColumn(DecimalAttributeMetadata attr, int baseLanguageCode) => new DecimalColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         Precision = attr.Precision,
     };
 
-    private DoubleColumnModel BuildDoubleColumn(DoubleAttributeMetadata attr) => new DoubleColumnModel
+    private DoubleColumnModel BuildDoubleColumn(DoubleAttributeMetadata attr, int baseLanguageCode) => new DoubleColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private MoneyColumnModel BuildMoneyColumn(MoneyAttributeMetadata attr) => new MoneyColumnModel
+    private MoneyColumnModel BuildMoneyColumn(MoneyAttributeMetadata attr, int baseLanguageCode) => new MoneyColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         Precision = attr.Precision,
     };
 
-    private EnumColumnModel BuildEnumColumn(EnumAttributeMetadata attr)
+    private EnumColumnModel BuildEnumColumn(EnumAttributeMetadata attr, int baseLanguageCode)
     {
         var optionsetValues = attr.OptionSet?.Options?
             .Where(o => o.Value != null)
             .ToDictionary(
                 o => o.Value.GetValueOrDefault(),
-                o =>
-                {
-                    var label = o.Label?.UserLocalizedLabel?.Label;
-                    label = ApplyLabelMapping(label ?? string.Empty);
-                    return label;
-                }) ?? [];
+                o => ApplyLabelMapping(GetBaseLanguageLabel(o.Label, baseLanguageCode) ?? string.Empty)) ?? [];
 
         // Build OptionLocalizations: option value -> (LCID -> label)
         var optionLocalizations = BuildOptionLocalizations(attr);
@@ -385,8 +394,8 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         {
             LogicalName = attr.LogicalName,
             SchemaName = attr.SchemaName,
-            DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-            Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+            DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+            Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
             OptionsetName = attr.OptionSet?.Name ?? attr.LogicalName,
             IsGlobalOptionset = attr.OptionSet?.IsGlobal ?? false,
             IsMultiSelect = attr.AttributeTypeName == "MultiSelectPicklistType",
@@ -408,19 +417,13 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
                 var localizations = new Dictionary<int, string>();
                 if (o.Label?.LocalizedLabels != null)
                 {
-                    foreach (var loc in o.Label.LocalizedLabels)
+                    foreach (var loc in o.Label.LocalizedLabels.OrderBy(label => label.LanguageCode))
                     {
                         if (!string.IsNullOrWhiteSpace(loc.Label))
                         {
                             localizations[loc.LanguageCode] = loc.Label;
                         }
                     }
-                }
-
-                // Always include the user localized label if present
-                if (o.Label?.UserLocalizedLabel != null && !string.IsNullOrWhiteSpace(o.Label.UserLocalizedLabel.Label))
-                {
-                    localizations[o.Label.UserLocalizedLabel.LanguageCode] = o.Label.UserLocalizedLabel.Label;
                 }
 
                 if (localizations.Count > 0)
@@ -433,80 +436,80 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         return optionLocalizations;
     }
 
-    private PartyListColumnModel BuildPartyListColumn(LookupAttributeMetadata attr) => new PartyListColumnModel
+    private PartyListColumnModel BuildPartyListColumn(LookupAttributeMetadata attr, int baseLanguageCode) => new PartyListColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private LookupColumnModel BuildLookupColumn(LookupAttributeMetadata attr) => new LookupColumnModel
+    private LookupColumnModel BuildLookupColumn(LookupAttributeMetadata attr, int baseLanguageCode) => new LookupColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
         TargetTable = attr.Targets?.FirstOrDefault() ?? "Unknown",
     };
 
-    private FileColumnModel BuildFileColumn(FileAttributeMetadata attr) => new FileColumnModel
+    private FileColumnModel BuildFileColumn(FileAttributeMetadata attr, int baseLanguageCode) => new FileColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private ImageColumnModel BuildImageColumn(ImageAttributeMetadata attr) => new ImageColumnModel
+    private ImageColumnModel BuildImageColumn(ImageAttributeMetadata attr, int baseLanguageCode) => new ImageColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private ManagedColumnModel? BuildManagedPropertyColumn(ManagedPropertyAttributeMetadata attr)
+    private ManagedColumnModel? BuildManagedPropertyColumn(ManagedPropertyAttributeMetadata attr, int baseLanguageCode)
     {
         return attr.ValueAttributeTypeCode switch
         {
-            AttributeTypeCode.Boolean => BuildBooleanManagedColumnModel(attr),
-            AttributeTypeCode.DateTime => BuildManagedColumnModel(attr, "DateTime", nullable: true),
-            AttributeTypeCode.Decimal => BuildManagedColumnModel(attr, "decimal", nullable: true),
-            AttributeTypeCode.Double => BuildManagedColumnModel(attr, "double", nullable: true),
-            AttributeTypeCode.Integer => BuildManagedColumnModel(attr, "int", nullable: true),
-            AttributeTypeCode.BigInt => BuildManagedColumnModel(attr, "long", nullable: true),
-            AttributeTypeCode.Lookup => BuildManagedColumnModel(attr, "EntityReference", nullable: true),
-            AttributeTypeCode.Money => BuildManagedColumnModel(attr, "decimal", nullable: true),
-            AttributeTypeCode.Memo => BuildManagedColumnModel(attr, "string"),
-            AttributeTypeCode.PartyList => BuildManagedColumnModel(attr, "IEnumerable<ActivityParty>"),
-            AttributeTypeCode.String => BuildManagedColumnModel(attr, "string"),
+            AttributeTypeCode.Boolean => BuildBooleanManagedColumnModel(attr, baseLanguageCode),
+            AttributeTypeCode.DateTime => BuildManagedColumnModel(attr, baseLanguageCode, "DateTime", nullable: true),
+            AttributeTypeCode.Decimal => BuildManagedColumnModel(attr, baseLanguageCode, "decimal", nullable: true),
+            AttributeTypeCode.Double => BuildManagedColumnModel(attr, baseLanguageCode, "double", nullable: true),
+            AttributeTypeCode.Integer => BuildManagedColumnModel(attr, baseLanguageCode, "int", nullable: true),
+            AttributeTypeCode.BigInt => BuildManagedColumnModel(attr, baseLanguageCode, "long", nullable: true),
+            AttributeTypeCode.Lookup => BuildManagedColumnModel(attr, baseLanguageCode, "EntityReference", nullable: true),
+            AttributeTypeCode.Money => BuildManagedColumnModel(attr, baseLanguageCode, "decimal", nullable: true),
+            AttributeTypeCode.Memo => BuildManagedColumnModel(attr, baseLanguageCode, "string"),
+            AttributeTypeCode.PartyList => BuildManagedColumnModel(attr, baseLanguageCode, "IEnumerable<ActivityParty>"),
+            AttributeTypeCode.String => BuildManagedColumnModel(attr, baseLanguageCode, "string"),
             _ => null,
         };
     }
 
-    private ManagedColumnModel BuildManagedColumnModel(AttributeMetadata attr, string returnType, bool nullable = false) => new ManagedColumnModel(returnType, nullable)
+    private ManagedColumnModel BuildManagedColumnModel(AttributeMetadata attr, int baseLanguageCode, string returnType, bool nullable = false) => new ManagedColumnModel(returnType, nullable)
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private BooleanManagedColumnModel BuildBooleanManagedColumnModel(AttributeMetadata attr) => new BooleanManagedColumnModel
+    private BooleanManagedColumnModel BuildBooleanManagedColumnModel(AttributeMetadata attr, int baseLanguageCode) => new BooleanManagedColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
-    private UniqueIdentifierColumnModel BuildUniqueIdentifierColumn(AttributeMetadata attr) => new UniqueIdentifierColumnModel
+    private UniqueIdentifierColumnModel BuildUniqueIdentifierColumn(AttributeMetadata attr, int baseLanguageCode) => new UniqueIdentifierColumnModel
     {
         LogicalName = attr.LogicalName,
         SchemaName = attr.SchemaName,
-        DisplayName = ApplyLabelMapping(attr.DisplayName?.UserLocalizedLabel?.Label ?? attr.LogicalName),
-        Description = ApplyLabelMapping(attr.Description?.UserLocalizedLabel?.Label ?? string.Empty),
+        DisplayName = ApplyLabelMapping(GetBaseLanguageLabel(attr.DisplayName, baseLanguageCode) ?? attr.LogicalName),
+        Description = ApplyLabelMapping(GetBaseLanguageLabel(attr.Description, baseLanguageCode) ?? string.Empty),
     };
 
     private static void MapRelationships(Dictionary<string, EntityMetadata> logicalNameToMetadata, EntityMetadata entityMetadata, TableModel table)
@@ -593,7 +596,7 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
         }
     }
 
-    private static void MapAlternateKeys(EntityMetadata entityMetadata, TableModel table)
+    private static void MapAlternateKeys(EntityMetadata entityMetadata, TableModel table, int baseLanguageCode)
     {
         // Try to access Keys property through reflection if it exists
         // This approach allows us to work even if the SDK version doesn't expose Keys directly
@@ -616,7 +619,7 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
                 continue;
 
             var schemaName = schemaNameProperty.GetValue(key) as string ?? string.Empty;
-            var displayName = (displayNameProperty?.GetValue(key) as Label)?.UserLocalizedLabel?.Label ?? string.Empty;
+            var displayName = GetBaseLanguageLabel(displayNameProperty?.GetValue(key) as Label, baseLanguageCode) ?? string.Empty;
             var keyAttributes = keyAttributesProperty.GetValue(key) as IEnumerable<string>;
 
             if (keyAttributes == null)
