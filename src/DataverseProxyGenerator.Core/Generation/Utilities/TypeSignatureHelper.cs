@@ -39,7 +39,8 @@ public static class TypeSignatureHelper
     /// <summary>
     /// Gets the C# parameter type used when a column is part of an alternate key.
     /// Dataverse only allows decimal, whole number, single line of text, date time, lookup and choice columns in custom keys.
-    /// System keys may also use unique identifier columns, e.g. the systemuser aadobjectid key.
+    /// System keys may also use unique identifier columns, e.g. the systemuser aadobjectid key,
+    /// or the primary id column, e.g. the elastic table KeyForNoSqlEntityWithPKPartitionId key.
     /// </summary>
     /// <param name="column">The key column model.</param>
     /// <returns>The non-nullable C# type signature for the key parameter.</returns>
@@ -55,7 +56,7 @@ public static class TypeSignatureHelper
             IntegerColumnModel => "int",
             DateTimeColumnModel => "DateTime",
             DecimalColumnModel => "decimal",
-            UniqueIdentifierColumnModel => "Guid",
+            UniqueIdentifierColumnModel or PrimaryIdColumnModel => "Guid",
             _ => "object",
         };
     }

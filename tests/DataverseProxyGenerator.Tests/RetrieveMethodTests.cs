@@ -282,6 +282,24 @@ public sealed class RetrieveMethodTests
         content.Should().NotContain("object AzureActiveDirectoryObjectId");
     }
 
+    [Fact]
+    public async Task EntityClass_ShouldUseGuidParameter_ForPrimaryIdKeyColumn()
+    {
+        // Arrange
+        var primaryId = new PrimaryIdColumnModel { SchemaName = "AccountId", LogicalName = "accountid", DisplayName = "Account" };
+        var partitionId = new StringColumnModel { SchemaName = "PartitionId", LogicalName = "partitionid", DisplayName = "Partition Id", MaxLength = 100 };
+        var table = CreateAccount([primaryId, partitionId], new AlternateKeyModel { SchemaName = "KeyForNoSqlEntityWithPKPartitionId", DisplayName = "Entity key for NoSql Entity that contains PrimaryKey and PartitionId attributes", KeyAttributes = [primaryId, partitionId] });
+
+        // Act
+        var content = await GenerateAccountAsync(table);
+
+        // Assert
+        content.Should().Contain("public Account AltKey_KeyForNoSqlEntityWithPKPartitionId(Guid AccountId, string PartitionId)");
+        content.Should().Contain("KeyAttributes[\"accountid\"] = AccountId;");
+        content.Should().Contain("public static Account Retrieve_KeyForNoSqlEntityWithPKPartitionId(IOrganizationService service, Guid AccountId, string PartitionId, params Expression<Func<Account, object?>>[] columns)");
+        content.Should().NotContain("object AccountId");
+    }
+
     private static TableModel CreateAccount(ColumnModel[] columns, params AlternateKeyModel[] keys) => new()
     {
         SchemaName = "Account",
