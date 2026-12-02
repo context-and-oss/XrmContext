@@ -78,6 +78,18 @@ public partial class prefix_case : ExtendedEntity
     }
 
     /// <summary>
+    /// Sets the key attributes of this prefix_case to the Amount &lt;key&gt; &amp; more alternate key, replacing any existing key attributes.
+    /// </summary>
+    /// <param name="prefix_Amount">prefix_Amount key value</param>
+    /// <returns>This prefix_case, to allow chaining</returns>
+    public prefix_case AltKey_prefix_amountkey(string prefix_Amount)
+    {
+        KeyAttributes.Clear();
+        KeyAttributes["prefix_amount"] = prefix_Amount;
+        return this;
+    }
+
+    /// <summary>
     /// Retrieves the prefix_case using the Amount &lt;key&gt; &amp; more alternate key.
     /// </summary>
     /// <param name="service">Organization service</param>

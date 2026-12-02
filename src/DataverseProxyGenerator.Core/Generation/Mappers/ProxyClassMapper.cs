@@ -30,10 +30,7 @@ public static class ProxyClassMapper
             {
                 SchemaName = GenerationUtilities.SanitizeName(r.SchemaName),
             }),
-            Keys = table.Keys.Select(k => k with
-            {
-                SchemaName = GenerationUtilities.SanitizeName(k.SchemaName),
-            }),
+            Keys = MapKeys(table.Keys),
             LogicalName = table.LogicalName,
             DisplayName = table.DisplayName,
             Description = table.Description,
@@ -85,5 +82,31 @@ public static class ProxyClassMapper
                 GetterSuffix = string.Empty,
             };
         });
+    }
+
+    /// <summary>
+    /// Maps alternate keys to template models with typed parameters for the key setter and retrieve methods.
+    /// </summary>
+    private static List<object> MapKeys(IEnumerable<AlternateKeyModel> keys)
+    {
+        return keys
+            .Select(k => new
+            {
+                SchemaName = GenerationUtilities.SanitizeName(k.SchemaName),
+                k.DisplayName,
+                Parameters = k.KeyAttributes.Select(a =>
+                {
+                    var name = GenerationUtilities.SanitizeName(a.SchemaName);
+                    return new
+                    {
+                        Name = name,
+                        a.LogicalName,
+                        Type = TypeSignatureHelper.GetKeyParameterTypeSignature(a),
+                        Value = TypeSignatureHelper.GetKeyValueExpression(a, name),
+                    };
+                }).ToList(),
+            })
+            .Where(k => k.Parameters.Count > 0)
+            .ToList<object>();
     }
 }

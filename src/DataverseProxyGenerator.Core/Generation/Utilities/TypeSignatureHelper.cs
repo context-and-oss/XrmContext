@@ -37,6 +37,45 @@ public static class TypeSignatureHelper
     }
 
     /// <summary>
+    /// Gets the C# parameter type used when a column is part of an alternate key.
+    /// Dataverse only allows decimal, whole number, single line of text, date time, lookup and choice columns in keys.
+    /// </summary>
+    /// <param name="column">The key column model.</param>
+    /// <returns>The non-nullable C# type signature for the key parameter.</returns>
+    public static string GetKeyParameterTypeSignature(ColumnModel column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+
+        return column switch
+        {
+            LookupColumnModel => "Guid",
+            EnumColumnModel { IsMultiSelect: false } enumColumn => NameSanitizer.SanitizeName(enumColumn.OptionsetName, "UnknownOptionSet"),
+            StringColumnModel => "string",
+            IntegerColumnModel => "int",
+            DateTimeColumnModel => "DateTime",
+            DecimalColumnModel => "decimal",
+            _ => "object",
+        };
+    }
+
+    /// <summary>
+    /// Gets the C# expression that converts a key parameter to the value stored in a <c>KeyAttributeCollection</c>.
+    /// </summary>
+    /// <param name="column">The key column model.</param>
+    /// <param name="parameterName">The name of the parameter holding the key value.</param>
+    /// <returns>The C# value expression.</returns>
+    public static string GetKeyValueExpression(ColumnModel column, string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+
+        return column switch
+        {
+            EnumColumnModel { IsMultiSelect: false } => $"new OptionSetValue((int){parameterName})",
+            _ => parameterName,
+        };
+    }
+
+    /// <summary>
     /// Gets the C# type signature for an enum column.
     /// </summary>
     /// <param name="enumColumn">The enum column model.</param>
