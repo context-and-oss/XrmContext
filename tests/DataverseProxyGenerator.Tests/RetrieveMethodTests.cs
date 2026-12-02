@@ -265,6 +265,23 @@ public sealed class RetrieveMethodTests
         content.Should().Contain("public Account AltKey_ExternalIdKey(Guid ExternalId)");
     }
 
+    [Fact]
+    public async Task EntityClass_ShouldUseGuidParameter_ForUniqueIdentifierKeyColumn()
+    {
+        // Arrange
+        var objectId = new UniqueIdentifierColumnModel { SchemaName = "AzureActiveDirectoryObjectId", LogicalName = "azureactivedirectoryobjectid", DisplayName = "Azure AD Object ID" };
+        var table = CreateAccount([objectId], new AlternateKeyModel { SchemaName = "aadobjectid", DisplayName = "AAD ObjectId", KeyAttributes = [objectId] });
+
+        // Act
+        var content = await GenerateAccountAsync(table);
+
+        // Assert
+        content.Should().Contain("public Account AltKey_aadobjectid(Guid AzureActiveDirectoryObjectId)");
+        content.Should().Contain("KeyAttributes[\"azureactivedirectoryobjectid\"] = AzureActiveDirectoryObjectId;");
+        content.Should().Contain("public static Account Retrieve_aadobjectid(IOrganizationService service, Guid AzureActiveDirectoryObjectId, params Expression<Func<Account, object?>>[] columns)");
+        content.Should().NotContain("object AzureActiveDirectoryObjectId");
+    }
+
     private static TableModel CreateAccount(ColumnModel[] columns, params AlternateKeyModel[] keys) => new()
     {
         SchemaName = "Account",
