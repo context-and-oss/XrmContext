@@ -56,7 +56,8 @@ public static class TypeSignatureHelper
             IntegerColumnModel => "int",
             DateTimeColumnModel => "DateTime",
             DecimalColumnModel => "decimal",
-            UniqueIdentifierColumnModel or PrimaryIdColumnModel => "Guid",
+            UniqueIdentifierColumnModel => "Guid",
+            PrimaryIdColumnModel => "Guid",
             _ => "object",
         };
     }
