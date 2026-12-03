@@ -45,6 +45,8 @@ public sealed class NullabilityTests
     [InlineData("Status", "StatusSet")]
     [InlineData("Name", "string")]
     [InlineData("ContactId", "Guid")]
+    [InlineData("TestEntityId", "Guid")]
+    [InlineData("RelatedId", "Guid")]
     public void AlternateKeyParameters_RemainNonNullable(string schemaName, string expectedType)
     {
         var column = CreateColumns().Single(c => c.SchemaName == schemaName);
