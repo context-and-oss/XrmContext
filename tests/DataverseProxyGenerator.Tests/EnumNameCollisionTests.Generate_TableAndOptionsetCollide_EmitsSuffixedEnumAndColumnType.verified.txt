@@ -41,20 +41,22 @@ public partial class prefix_case : ExtendedEntity
 {
     public const string EntityLogicalName = "prefix_case";
     public const int EntityTypeCode = 0;
+    public const string PrimaryNameColumnLogicalName = "prefix_name";
 
     public prefix_case() : base(EntityLogicalName) { }
     public prefix_case(Guid id) : base(EntityLogicalName, id) { }
 
-    private string DebuggerDisplay => GetDebuggerDisplay("prefix_name");
+    private string DebuggerDisplay => GetDebuggerDisplay(PrimaryNameColumnLogicalName);
 
     [AttributeLogicalName("prefix_caseid")]
     public override Guid Id {
-        get {
-            return base.Id;
-        }
-        set {
-            SetId("prefix_caseid", value);
-        }
+        get => base.Id;
+        set => SetId("prefix_caseid", value);
+    }
+
+    [AttributeLogicalName(PrimaryNameColumnLogicalName)]
+    public string? PrimaryNameColumn {
+        get => GetAttributeValue<string?>(PrimaryNameColumnLogicalName);
     }
 
     /// <summary>
