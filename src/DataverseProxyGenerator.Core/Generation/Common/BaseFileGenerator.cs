@@ -41,6 +41,7 @@ public abstract class BaseFileGenerator
         var templateContext = new TemplateContext(StringComparer.InvariantCulture)
         {
             LoopLimit = 0, // No limit
+            LimitToString = 0, // Built-in templates must not silently truncate large generated files
             MemberRenamer = member => member.Name, // Preserve original member names
         };
 

@@ -77,9 +77,10 @@ public sealed class NullabilityTests
         var files = await Generate(table, nullableTypes, singleFile, includeInterface: false);
         var content = string.Join("\n", files.Select(f => f.Content));
         const string parameters = "int Count, DateTime CreatedOn, decimal Amount, StatusSet Status, string Name, Guid ContactId";
+        var objectType = nullableTypes ? "object?" : "object";
 
         Assert.Contains($"public TestEntity AltKey_TypedKey({parameters})", content, StringComparison.Ordinal);
-        Assert.Contains($"public static TestEntity Retrieve_TypedKey(IOrganizationService service, {parameters}, params Expression<Func<TestEntity, object?>>[] columns)", content, StringComparison.Ordinal);
+        Assert.Contains($"public static TestEntity Retrieve_TypedKey(IOrganizationService service, {parameters}, params Expression<Func<TestEntity, {objectType}>>[] columns)", content, StringComparison.Ordinal);
         Assert.Contains("public int? Count", content, StringComparison.Ordinal);
         Assert.Contains("public DateTime? CreatedOn", content, StringComparison.Ordinal);
         Assert.Contains("public decimal? Amount", content, StringComparison.Ordinal);
@@ -129,21 +130,78 @@ public sealed class NullabilityTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(false, false)]
-    public async Task ExpressionHelpers_ConsistentlyAcceptNullableObject(bool nullableTypes, bool singleFile)
+    public async Task ExpressionHelpers_RespectNullableTypes(bool nullableTypes, bool singleFile)
     {
         var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: false);
         var content = string.Join("\n", files.Select(f => f.Content));
+        var objectType = nullableTypes ? "object?" : "object";
+        var otherObjectType = nullableTypes ? "object" : "object?";
 
-        Assert.Contains("GetColumnName<T>(Expression<Func<T, object?>> lambda)", content, StringComparison.Ordinal);
-        Assert.Contains("ContainsAttributes<T>(this T entity, params Expression<Func<T, object?>>[] attrGetters)", content, StringComparison.Ordinal);
-        Assert.Contains("RemoveAttributes<T>(this T entity, params Expression<Func<T, object?>>[] attrGetters)", content, StringComparison.Ordinal);
-        Assert.Contains("Retrieve<T>(this IOrganizationService service, Guid id, params Expression<Func<T, object?>>[] attrs)", content, StringComparison.Ordinal);
-        Assert.Contains("Retrieve<T>(this IOrganizationService service, EntityReference keyedEntityReference, params Expression<Func<T, object?>>[] attrs)", content, StringComparison.Ordinal);
-        Assert.Contains("GetColumnName(Expression<Func<TestEntity, object?>> column)", content, StringComparison.Ordinal);
-        Assert.Contains("Retrieve(IOrganizationService service, Guid id, params Expression<Func<TestEntity, object?>>[] columns)", content, StringComparison.Ordinal);
-        Assert.Contains("Retrieve_ByName(IOrganizationService service, string Name, params Expression<Func<TestEntity, object?>>[] columns)", content, StringComparison.Ordinal);
-        Assert.DoesNotContain("Expression<Func<T, object>>", content, StringComparison.Ordinal);
-        Assert.DoesNotContain("Expression<Func<TestEntity, object>>", content, StringComparison.Ordinal);
+        Assert.Contains($"GetColumnName<T>(Expression<Func<T, {objectType}>> lambda)", content, StringComparison.Ordinal);
+        Assert.Contains($"ContainsAttributes<T>(this T entity, params Expression<Func<T, {objectType}>>[] attrGetters)", content, StringComparison.Ordinal);
+        Assert.Contains($"RemoveAttributes<T>(this T entity, params Expression<Func<T, {objectType}>>[] attrGetters)", content, StringComparison.Ordinal);
+        Assert.Contains($"Retrieve<T>(this IOrganizationService service, Guid id, params Expression<Func<T, {objectType}>>[] attrs)", content, StringComparison.Ordinal);
+        Assert.Contains($"Retrieve<T>(this IOrganizationService service, EntityReference keyedEntityReference, params Expression<Func<T, {objectType}>>[] attrs)", content, StringComparison.Ordinal);
+        Assert.Contains($"GetColumnName(Expression<Func<TestEntity, {objectType}>> column)", content, StringComparison.Ordinal);
+        Assert.Contains($"Retrieve(IOrganizationService service, Guid id, params Expression<Func<TestEntity, {objectType}>>[] columns)", content, StringComparison.Ordinal);
+        Assert.Contains($"Retrieve_ByName(IOrganizationService service, string Name, params Expression<Func<TestEntity, {objectType}>>[] columns)", content, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Expression<Func<T, {otherObjectType}>>", content, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Expression<Func<TestEntity, {otherObjectType}>>", content, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task HelperAnnotations_RespectNullableTypes(bool nullableTypes, bool singleFile)
+    {
+        var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: false);
+        var content = string.Join("\n", files.Select(f => f.Content));
+        var annotation = nullableTypes ? "?" : string.Empty;
+
+        Assert.Contains($"public new T{annotation} GetAttributeValue<T>", content, StringComparison.Ordinal);
+        Assert.Contains($"GetAttributeValue<Money{annotation}>", content, StringComparison.Ordinal);
+        Assert.Contains($"GetAttributeValue<OptionSetValue{annotation}>", content, StringComparison.Ordinal);
+        Assert.Contains($"MemberExpression{annotation} body", content, StringComparison.Ordinal);
+        Assert.Contains($"public string{annotation} ThisEntityAttribute", content, StringComparison.Ordinal);
+        Assert.Contains($"public string{annotation} RelatedEntity", content, StringComparison.Ordinal);
+        Assert.Contains($"public string{annotation} RelatedEntityAttribute", content, StringComparison.Ordinal);
+        Assert.Contains($"public string{annotation} ThisEntityRole", content, StringComparison.Ordinal);
+        Assert.Contains($"string{annotation} thisEntityAttribute = null", content, StringComparison.Ordinal);
+        Assert.Contains($"string{annotation} relatedEntity = null", content, StringComparison.Ordinal);
+        Assert.Contains($"string{annotation} relatedEntityAttribute = null", content, StringComparison.Ordinal);
+        Assert.Contains($"string{annotation} thisEntityRole = null", content, StringComparison.Ordinal);
+
+        // These nullable value-type helpers are required even in legacy mode.
+        Assert.Contains("protected decimal? GetMoneyValue", content, StringComparison.Ordinal);
+        Assert.Contains("protected void SetMoneyValue(string attributeName, decimal? value)", content, StringComparison.Ordinal);
+        Assert.Contains("protected void SetId(string primaryIdAttribute, Guid? id)", content, StringComparison.Ordinal);
+        Assert.Contains("protected T? GetOptionSetValue<T>", content, StringComparison.Ordinal);
+        Assert.Contains($"protected void SetOptionSetValue<T>(string attributeName, T{annotation} value)", content, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacyOutput_OnlyAnnotatesNullableValueTypes(bool singleFile)
+    {
+        var files = await Generate(CreateTable(), nullableTypes: false, singleFile, includeInterface: true);
+        var allowedValueTypes = new[] { "Guid", "int", "long", "bool", "DateTime", "decimal", "double", "StatusSet", "T" };
+
+        foreach (var file in files)
+        {
+            var root = await CSharpSyntaxTree.ParseText(file.Content).GetRootAsync();
+            foreach (var type in root.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.NullableTypeSyntax>())
+            {
+                Assert.Contains(type.ElementType.ToString(), allowedValueTypes);
+                if (type.ElementType.ToString() == "T")
+                {
+                    var method = type.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().First();
+                    Assert.Contains("where T : struct", method.ToString(), StringComparison.Ordinal);
+                }
+            }
+        }
     }
 
     [Theory]
@@ -171,14 +229,14 @@ public sealed class NullabilityTests
     public async Task GeneratedCode_CompilesAndPreservesMissingAttributeSemantics(bool nullableTypes, bool singleFile)
     {
         var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: true);
-        var trees = files.Select(f => CSharpSyntaxTree.ParseText("#nullable enable\n" + f.Content, path: f.Filename)).ToList();
+        var nullableDirective = nullableTypes ? "#nullable enable\n" : "#nullable disable\n";
+        var trees = files.Select(f => CSharpSyntaxTree.ParseText(nullableDirective + f.Content, path: f.Filename)).ToList();
         trees.Add(CSharpSyntaxTree.ParseText("global using System; global using System.Collections.Generic; global using System.Linq;"));
         var nativeFiles = await Generate(CreateNativeTable(), nullableTypes, singleFile: false, includeInterface: false);
         var nativeTable = nativeFiles.Single(f => f.Filename.EndsWith("NativeRelation.cs", StringComparison.Ordinal));
-        trees.Add(CSharpSyntaxTree.ParseText("#nullable enable\n" + nativeTable.Content, path: nativeTable.Filename));
-        trees.Add(CSharpSyntaxTree.ParseText(
+        trees.Add(CSharpSyntaxTree.ParseText(nullableDirective + nativeTable.Content, path: nativeTable.Filename));
+        trees.Add(CSharpSyntaxTree.ParseText(nullableDirective +
             """
-            #nullable enable
             using System;
             using Microsoft.Xrm.Sdk;
             using TestNamespace;
@@ -245,7 +303,7 @@ public sealed class NullabilityTests
             "NullabilityRegression_" + Guid.NewGuid().ToString("N"),
             trees,
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: nullableTypes ? NullableContextOptions.Enable : NullableContextOptions.Disable));
 
         var diagnostics = compilation.GetDiagnostics();
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error || d.Id is "CS8619" or "CS8620" or "CS8622");

@@ -37,6 +37,7 @@ public static class SingleFileMapper
         {
             @namespace = context.Namespace,
             version = context.Version,
+            nullable_types = context.NullableTypes,
             serviceContextName = string.IsNullOrEmpty(context.ServiceContextName) ? "Xrm" : context.ServiceContextName,
             tables = tablesWithInterfaces,
             optionsets = globalOptionsets,
