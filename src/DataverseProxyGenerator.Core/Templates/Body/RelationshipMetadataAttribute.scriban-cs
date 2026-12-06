@@ -3,17 +3,17 @@
 public sealed class RelationshipMetadataAttribute : Attribute
 {
     public string RelationshipType { get; }
-    public string? ThisEntityAttribute { get; }
-    public string? RelatedEntity { get; }
-    public string? RelatedEntityAttribute { get; }
-    public string? ThisEntityRole { get; }
+    public string{{ if nullable_types }}?{{ end }} ThisEntityAttribute { get; }
+    public string{{ if nullable_types }}?{{ end }} RelatedEntity { get; }
+    public string{{ if nullable_types }}?{{ end }} RelatedEntityAttribute { get; }
+    public string{{ if nullable_types }}?{{ end }} ThisEntityRole { get; }
 
     public RelationshipMetadataAttribute(
         string relationshipType,
-        string? thisEntityAttribute = null,
-        string? relatedEntity = null,
-        string? relatedEntityAttribute = null,
-        string? thisEntityRole = null)
+        string{{ if nullable_types }}?{{ end }} thisEntityAttribute = null,
+        string{{ if nullable_types }}?{{ end }} relatedEntity = null,
+        string{{ if nullable_types }}?{{ end }} relatedEntityAttribute = null,
+        string{{ if nullable_types }}?{{ end }} thisEntityRole = null)
     {
         RelationshipType = relationshipType;
         ThisEntityAttribute = thisEntityAttribute;

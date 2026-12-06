@@ -11,7 +11,7 @@ public class ExtendedEntity : Entity
     {
     }
 
-    public new T? GetAttributeValue<T>(string attributeLogicalName)
+    public new T{{ if nullable_types }}?{{ end }} GetAttributeValue<T>(string attributeLogicalName)
     {
         return base.GetAttributeValue<T>(attributeLogicalName);
     }
@@ -62,7 +62,7 @@ public class ExtendedEntity : Entity
 
     protected decimal? GetMoneyValue(string attributeName)
     {
-        var money = this.GetAttributeValue<Money?>(attributeName);
+        var money = this.GetAttributeValue<Money{{ if nullable_types }}?{{ end }}>(attributeName);
         if (money != null)
         {
             return money.Value;
@@ -117,7 +117,7 @@ public class ExtendedEntity : Entity
     protected T? GetOptionSetValue<T>(string attributeName)
         where T : struct, IComparable, IConvertible, IFormattable
     {
-        var optionSet = this.GetAttributeValue<OptionSetValue?>(attributeName);
+        var optionSet = this.GetAttributeValue<OptionSetValue{{ if nullable_types }}?{{ end }}>(attributeName);
         if (optionSet != null)
         {
             return (T)Enum.ToObject(typeof(T), optionSet.Value);
@@ -126,7 +126,7 @@ public class ExtendedEntity : Entity
         return null;
     }
 
-    protected void SetOptionSetValue<T>(string attributeName, T? value)
+    protected void SetOptionSetValue<T>(string attributeName, T{{ if nullable_types }}?{{ end }} value)
     {
         if (value != null)
         {
