@@ -13,8 +13,6 @@ public class AttributeTypeCodeGenTests
             SchemaName = "TestEntity",
             LogicalName = "testentity",
             DisplayName = "Test Entity",
-            PrimaryIdAttribute = $"testentityid",
-            PrimaryNameAttribute = "prefix_name",
             Columns = new List<ColumnModel>
             {
                 new ManagedColumnModel("string", IsNullable: false) { LogicalName = "readonlyattribute", SchemaName = "ReadOnlyAttribute", DisplayName = "A ReadOnly Attribute" },

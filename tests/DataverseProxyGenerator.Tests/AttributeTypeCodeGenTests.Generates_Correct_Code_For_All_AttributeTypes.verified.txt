@@ -21,22 +21,22 @@ public partial class TestEntity : ExtendedEntity
 {
     public const string EntityLogicalName = "testentity";
     public const int EntityTypeCode = 0;
-    public const string PrimaryNameColumnLogicalName = "prefix_name";
+    public const string PrimaryNameColumnLogicalName = "";
 
     public TestEntity() : base(EntityLogicalName) { }
     public TestEntity(Guid id) : base(EntityLogicalName, id) { }
 
     private string DebuggerDisplay => GetDebuggerDisplay(PrimaryNameColumnLogicalName);
 
-    [AttributeLogicalName("testentityid")]
+    [AttributeLogicalName("")]
     public override Guid Id {
         get => base.Id;
-        set => SetId("testentityid", value);
+        set => SetId("", value);
     }
 
     [AttributeLogicalName(PrimaryNameColumnLogicalName)]
     public string? PrimaryNameColumn {
-        get => GetAttributeValue<string?>(PrimaryNameColumnLogicalName);
+        get => default;
     }
 
     /// <summary>
