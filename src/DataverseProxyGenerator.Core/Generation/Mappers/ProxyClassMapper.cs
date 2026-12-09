@@ -36,6 +36,7 @@ public static class ProxyClassMapper
             Description = table.Description,
             EntityTypeCode = table.EntityTypeCode,
             PrimaryNameAttribute = table.PrimaryNameAttribute,
+            PrimaryNameColumnType = context.NullableTypes ? "string?" : "string",
             PrimaryIdAttribute = table.PrimaryIdAttribute,
             IsIntersect = table.IsIntersect,
             InterfacesList = interfaces ?? new List<string>(),

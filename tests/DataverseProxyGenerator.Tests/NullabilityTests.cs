@@ -1,10 +1,10 @@
-using System.Runtime.Loader;
 using DataverseProxyGenerator.Core.Domain;
 using DataverseProxyGenerator.Core.Generation;
 using DataverseProxyGenerator.Core.Generation.Utilities;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.Xrm.Sdk;
+using System.Runtime.Loader;
 
 namespace DataverseProxyGenerator.Tests;
 
@@ -52,6 +52,19 @@ public sealed class NullabilityTests
         var column = CreateColumns().Single(c => c.SchemaName == schemaName);
 
         Assert.Equal(expectedType, TypeSignatureHelper.GetKeyParameterTypeSignature(column));
+    }
+
+    [Theory]
+    [InlineData(true, true, "string?")]
+    [InlineData(true, false, "string?")]
+    [InlineData(false, true, "string")]
+    [InlineData(false, false, "string")]
+    public async Task PrimaryNameColumn_FollowsNullableTypes(bool nullableTypes, bool singleFile, string expectedType)
+    {
+        var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: false);
+        var content = string.Join("\n", files.Select(f => f.Content));
+
+        Assert.Contains($"public {expectedType} PrimaryNameColumn {{", content, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -247,7 +260,7 @@ public sealed class NullabilityTests
                 {
                     var relation = new NativeRelation();
                     if (relation.Id != Guid.Empty || relation.NativeRelationId != null
-                        || relation.LeftId != null || relation.RightId != null)
+                        || relation.LeftId != null || relation.RightId != null || relation.PrimaryNameColumn != null)
                         return false;
                     relation.LeftId = Guid.NewGuid();
                     relation.LeftId = null;
@@ -258,7 +271,14 @@ public sealed class NullabilityTests
                     if (entity.Id != Guid.Empty || entity.TestEntityId != null || entity.RelatedId != null
                         || entity.Count != null || entity.BigCount != null || entity.IsActive != null
                         || entity.CreatedOn != null || entity.Amount != null || entity.Ratio != null
-                        || entity.Revenue != null || entity.Status != null)
+                        || entity.Revenue != null || entity.Status != null || entity.PrimaryNameColumn != null)
+                        return false;
+
+                    entity.Name = "Sample name";
+                    if (entity.PrimaryNameColumn != "Sample name")
+                        return false;
+                    entity.Name = null;
+                    if (entity.PrimaryNameColumn != null)
                         return false;
 
                     var id = Guid.NewGuid();

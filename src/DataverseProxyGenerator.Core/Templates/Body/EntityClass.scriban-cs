@@ -14,20 +14,22 @@ public partial class {{table.SchemaName}} : ExtendedEntity{{ if table.Interfaces
 {
     public const string EntityLogicalName = "{{table.LogicalName}}";
     public const int EntityTypeCode = {{table.EntityTypeCode}};
+    public const string PrimaryNameColumnLogicalName = "{{ table.PrimaryNameAttribute }}";
 
     public {{table.SchemaName}}() : base(EntityLogicalName) { }
     public {{table.SchemaName}}(Guid id) : base(EntityLogicalName, id) { }
 
-    private string DebuggerDisplay => GetDebuggerDisplay("{{ table.PrimaryNameAttribute }}");
+    private string DebuggerDisplay => GetDebuggerDisplay(PrimaryNameColumnLogicalName);
 
     [AttributeLogicalName("{{ table.PrimaryIdAttribute }}")]
     public override Guid Id {
-        get {
-            return base.Id;
-        }
-        set {
-            SetId("{{ table.PrimaryIdAttribute }}", value);
-        }
+        get => base.Id;
+        set => SetId("{{ table.PrimaryIdAttribute }}", value);
+    }
+
+    [AttributeLogicalName(PrimaryNameColumnLogicalName)]
+    public {{ table.PrimaryNameColumnType }} PrimaryNameColumn {
+        get => {{ if table.PrimaryNameAttribute && table.PrimaryNameAttribute != "" }}GetAttributeValue<{{ table.PrimaryNameColumnType }}>(PrimaryNameColumnLogicalName){{ else }}default{{ end }};
     }
 
     {{~ for column in table.Columns | array.sort "LogicalName" ~}}
