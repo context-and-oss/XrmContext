@@ -19,7 +19,10 @@ public class XrmContextConfigTests
                     new Dictionary<string, string>(StringComparer.InvariantCulture)
                     {
                         { "ConfigLabel", "ConfigValue" },
-                    })),
+                    }))
+            {
+                LocalCustomApiProjects = ["Plugins.csproj"],
+            },
             new XrmGenerationConfig(
                 "fromConfig",
                 "ConfigNamespace",
@@ -45,13 +48,17 @@ public class XrmContextConfigTests
                 solutions.Count > 0 ? solutions : config.Fetch.Solutions,
                 entities.Count > 0 ? entities : config.Fetch.Entities,
                 !string.IsNullOrWhiteSpace(deprecatedPrefix) ? deprecatedPrefix : config.Fetch.DeprecatedPrefix,
-                labelMapping.Count > 0 ? labelMapping : config.Fetch.LabelMappings),
+                labelMapping.Count > 0 ? labelMapping : config.Fetch.LabelMappings)
+            {
+                LocalCustomApiProjects = config.Fetch.LocalCustomApiProjects,
+            },
             new XrmGenerationConfig(
                 !string.IsNullOrWhiteSpace(outputDirectory) ? outputDirectory : config.Generation.OutputDirectory,
                 !string.IsNullOrWhiteSpace(namespaceSetting) ? namespaceSetting : config.Generation.NamespaceSetting,
                 !string.IsNullOrWhiteSpace(serviceContextName) ? serviceContextName : config.Generation.ServiceContextName,
                 intersectMapping.Count > 0 ? intersectMapping : config.Generation.IntersectMapping));
 
+        Assert.Equal(["Plugins.csproj"], merged.Fetch.LocalCustomApiProjects);
         Assert.Equal("fromArgs", merged.Generation.OutputDirectory);
         Assert.Equal(["ArgSolution"], merged.Fetch.Solutions);
         Assert.Equal(["ConfigEntity"], merged.Fetch.Entities);

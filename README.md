@@ -81,11 +81,32 @@ dotnet xrmcontext --namespace MyCompany.CRM
 | `DeprecatedPrefix` | `string` | Prefix for marking deprecated attributes | No |
 | `SingleFile` | `bool` | Output all classes to a single file | No (default: false) |
 | `GenerateCustomApis` | `bool` | Generate custom API classes | No (default: true) |
+| `LocalCustomApiProjects` | `string[]` | Plug-in `.csproj` paths. Local API definitions override deployed metadata | No (default: empty) |
 | `NullableTypes` | `bool` | Emit nullable reference type annotations in properties and helpers. Set to false for legacy nullability syntax; value type columns (including GUIDs and single-value enums) remain nullable | No (default: true) |
 | `IntersectMapping` | `object` | Map interface names to arrays of entity logical names | No |
 | `LabelMapping` | `object` | Map unicode characters to readable strings in labels | No |
 
 Generated value-type column properties, including the endpoint GUIDs in native many-to-many (N:N) relationship tables, remain nullable even when `NullableTypes` is `false`, because an SDK entity may omit columns that were not requested. Here, `null` can mean "not loaded into this object"; it does not imply that a persisted relationship can have a missing endpoint.
+
+## Local Custom APIs
+
+Generate API classes from XrmPluginCore registrations before synchronization:
+
+```json
+{
+  "XrmContext": {
+    "LocalCustomApiProjects": ["./src/MyCompany.Plugins/MyCompany.Plugins.csproj"]
+  }
+}
+```
+
+Local definitions replace matching deployed APIs; new APIs are included and deployed-only APIs remain.
+
+- Paths are relative to the working directory. An empty list disables local discovery; `GenerateCustomApis: false` skips all APIs.
+- Restore project dependencies first. A compatible .NET SDK is required; a built plug-in DLL is not.
+- Use constant-valued `RegisterAPI` calls in parameterless constructors, with fluent calls or local builder variables. Dynamic/helper registrations are unsupported.
+- Table metadata still comes from Dataverse. Undeployed APIs can only be tested locally.
+- Keep generated proxies in a separate namespace from XrmPluginCore DTOs. The output directory is cleared; keep registration source files outside it.
 
 ## Features
 

@@ -12,6 +12,10 @@ public record CustomApiModel
 
     public bool IsFunction { get; init; }
 
+    public CustomApiBindingType BindingType { get; init; }
+
+    public string? BoundEntityLogicalName { get; init; }
+
     public IList<CustomApiParameterModel> RequestParameters { get; init; } = [];
 
     public IList<CustomApiParameterModel> ResponseProperties { get; init; } = [];
