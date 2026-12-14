@@ -41,6 +41,8 @@ public class XrmContextConfigValidator : IOptionsValidator<XrmContextConfig>
             errors.Add("At least one solution or entity must be specified");
         }
 
+        ValidateLocalCustomApiProjects(options, errors);
+
         // Validate intersection mappings
         foreach (var kvp in options.Generation.IntersectMapping)
         {
@@ -56,6 +58,22 @@ public class XrmContextConfigValidator : IOptionsValidator<XrmContextConfig>
         }
 
         return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors.ToArray());
+    }
+
+    private static void ValidateLocalCustomApiProjects(XrmContextConfig options, List<string> errors)
+    {
+        if (options.Generation.GenerateCustomApis)
+        {
+            foreach (var project in options.Fetch.LocalCustomApiProjects)
+            {
+                if (string.IsNullOrWhiteSpace(project) || !IsValidPath(project) ||
+                    !string.Equals(Path.GetExtension(project), ".csproj", StringComparison.OrdinalIgnoreCase) ||
+                    !File.Exists(project))
+                {
+                    errors.Add($"LocalCustomApiProjects must contain existing .csproj paths: '{project}'");
+                }
+            }
+        }
     }
 
     private static bool IsValidPath(string path)

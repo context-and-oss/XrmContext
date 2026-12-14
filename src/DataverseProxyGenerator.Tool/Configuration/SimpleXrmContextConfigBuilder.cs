@@ -16,13 +16,22 @@ public static class SimpleXrmContextConfigBuilder
             .AddEnvironmentVariables()
             .Build();
 
+        return BuildFromConfiguration(configuration);
+    }
+
+    public static XrmContextConfig BuildFromConfiguration(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
         var configSection = configuration.GetSection("XrmContext");
         return new XrmContextConfig(
             new XrmFetchConfig(
                 configSection.GetSection("Solutions").Get<string[]>() ?? Array.Empty<string>(),
                 configSection.GetSection("Entities").Get<string[]>() ?? Array.Empty<string>(),
                 configSection.GetValue<string>("DeprecatedPrefix") ?? string.Empty,
-                configSection.GetSection("LabelMapping").Get<IReadOnlyDictionary<string, string>>() ?? new Dictionary<string, string>(StringComparer.InvariantCulture)),
+                configSection.GetSection("LabelMapping").Get<IReadOnlyDictionary<string, string>>() ?? new Dictionary<string, string>(StringComparer.InvariantCulture))
+            {
+                LocalCustomApiProjects = configSection.GetSection("LocalCustomApiProjects").Get<string[]>() ?? [],
+            },
             new XrmGenerationConfig(
                 configSection.GetValue<string>("OutputDirectory") ?? string.Empty,
                 configSection.GetValue<string>("NamespaceSetting") ?? "DataverseContext",

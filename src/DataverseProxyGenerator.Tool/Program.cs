@@ -35,7 +35,10 @@ internal static class Program
                     (solutions.Count > 0) ? solutions : baseConfig.Fetch.Solutions,
                     (entities.Count > 0) ? entities : baseConfig.Fetch.Entities,
                     !string.IsNullOrWhiteSpace(deprecatedPrefix) ? deprecatedPrefix : baseConfig.Fetch.DeprecatedPrefix,
-                    (labelMapping.Count > 0) ? labelMapping : baseConfig.Fetch.LabelMappings),
+                    (labelMapping.Count > 0) ? labelMapping : baseConfig.Fetch.LabelMappings)
+                {
+                    LocalCustomApiProjects = baseConfig.Fetch.LocalCustomApiProjects,
+                },
                 new XrmGenerationConfig(
                     !string.IsNullOrWhiteSpace(outputDirectory) ? outputDirectory : baseConfig.Generation.OutputDirectory,
                     !string.IsNullOrWhiteSpace(namespaceSetting) ? namespaceSetting : baseConfig.Generation.NamespaceSetting ?? "DataverseContext",
@@ -94,6 +97,7 @@ internal static class Program
                 services.AddSingleton<ICodeGenerator, CSharpProxyGenerator>();
                 services.AddSingleton<IOutputWriter, FileSystemOutputWriter>();
                 services.AddSingleton<IMetadataSourceFactory, DataverseMetadataSourceFactory>();
+                services.AddSingleton<ILocalCustomApiMetadataReader, LocalCustomApiMetadataReader>();
                 services.AddSingleton<XrmContextConfigValidator>();
                 services.AddSingleton<GeneratorOptionsValidator>();
             })
@@ -113,11 +117,20 @@ internal static class Program
         var logger = loggerFactory.CreateLogger("DataverseProxyGenerator");
         var generator = host.Services.GetRequiredService<ICodeGenerator>();
         var writer = host.Services.GetRequiredService<IOutputWriter>();
-        var metadataFactory = host.Services.GetRequiredService<IMetadataSourceFactory>();
 
         try
         {
+            // Validate local source before connecting or allowing the writer to clear existing output.
+            IReadOnlyList<Core.Domain.CustomApiModel> localApis = [];
+            if (config.Generation.GenerateCustomApis && config.Fetch.LocalCustomApiProjects.Count > 0)
+            {
+                logger.LogInformation("Reading local Custom API registrations...");
+                localApis = await host.Services.GetRequiredService<ILocalCustomApiMetadataReader>()
+                    .ReadAsync(config.Fetch.LocalCustomApiProjects);
+            }
+
             logger.LogInformation("Fetching Dataverse metadata...");
+            var metadataFactory = host.Services.GetRequiredService<IMetadataSourceFactory>();
             var fetcher = metadataFactory.CreateFetcher(MetadataSourceType.Dataverse, config.Fetch);
             var tables = await fetcher.FetchMetadataAsync();
             var customApis = Enumerable.Empty<Core.Domain.CustomApiModel>();
@@ -125,7 +138,7 @@ internal static class Program
             if (config.Generation.GenerateCustomApis)
             {
                 logger.LogInformation("Fetching custom API metadata...");
-                customApis = await fetcher.FetchCustomApisAsync();
+                customApis = CustomApiMetadataMerger.Merge(await fetcher.FetchCustomApisAsync(), localApis);
             }
 
             logger.LogInformation("Generating proxy classes and intersection interfaces...");

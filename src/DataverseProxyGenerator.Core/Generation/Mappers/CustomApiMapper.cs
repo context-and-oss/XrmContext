@@ -19,7 +19,7 @@ public static class CustomApiMapper
             display_name = customApi.DisplayName,
             description = customApi.Description,
             is_function = customApi.IsFunction,
-            request_parameters = customApi.RequestParameters.Select(p => new
+            request_parameters = GetRequestParameters(customApi).Select(p => new
             {
                 name = GenerationUtilities.SanitizeName(p.UniqueName),
                 original_name = p.Name,
@@ -45,6 +45,26 @@ public static class CustomApiMapper
                 xml_doc_comment = GetXmlDocComment(p.Description),
             }).ToList(),
         };
+    }
+
+    private static IEnumerable<CustomApiParameterModel> GetRequestParameters(CustomApiModel customApi)
+    {
+        if (customApi.BindingType == CustomApiBindingType.Entity &&
+            !customApi.RequestParameters.Any(parameter => string.Equals(parameter.UniqueName, "Target", StringComparison.OrdinalIgnoreCase)))
+        {
+            yield return new CustomApiParameterModel
+            {
+                UniqueName = "Target",
+                Name = "Target",
+                Type = CustomApiParameterType.EntityReferenceType,
+                LogicalEntityName = customApi.BoundEntityLogicalName,
+            };
+        }
+
+        foreach (var parameter in customApi.RequestParameters)
+        {
+            yield return parameter;
+        }
     }
 
     public static string GetCSharpType(CustomApiParameterType type, bool isOptional, bool nullableTypes)

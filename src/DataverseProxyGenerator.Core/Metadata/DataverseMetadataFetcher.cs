@@ -687,7 +687,7 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
     {
         var query = new QueryExpression("customapi")
         {
-            ColumnSet = new ColumnSet("displayname", "description", "isfunction", "uniquename"),
+            ColumnSet = new ColumnSet("displayname", "description", "isfunction", "uniquename", "bindingtype", "boundentitylogicalname"),
             LinkEntities =
             {
                 new LinkEntity("customapi", "solutioncomponent", "customapiid", "objectid", JoinOperator.Exists)
@@ -712,6 +712,8 @@ public class DataverseMetadataFetcher : IDataverseMetadataFetcher
             DisplayName = customApiEntity.GetAttributeValue<string>("displayname") ?? string.Empty,
             Description = customApiEntity.GetAttributeValue<string>("description") ?? string.Empty,
             IsFunction = customApiEntity.GetAttributeValue<bool>("isfunction"),
+            BindingType = (CustomApiBindingType)(customApiEntity.GetAttributeValue<OptionSetValue>("bindingtype")?.Value ?? 0),
+            BoundEntityLogicalName = customApiEntity.GetAttributeValue<string>("boundentitylogicalname"),
         });
     }
 
