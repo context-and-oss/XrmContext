@@ -14,5 +14,7 @@ public record RelationshipModel
 
     public string? RelatedEntityAttribute { get; init; } // Attribute on related entity (if applicable)
 
+    public string? IntersectEntityName { get; init; } // Logical name of the many-to-many intersect table
+
     public string? RelatedEntitySchemaName { get; init; } // Schema name of related entity
 }

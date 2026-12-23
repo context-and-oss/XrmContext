@@ -31,10 +31,20 @@ internal static class MetadataLocalizationTestHelper
         return Assert.IsAssignableFrom<ColumnModel>(Invoke(fetcher, "BuildColumnModel", attribute, baseLanguageCode));
     }
 
-    public static TableModel BuildTable(EntityMetadata entity, int baseLanguageCode = 1033, string deprecatedPrefix = "Deprecated", IReadOnlyDictionary<string, string>? mappings = null)
+    public static TableModel BuildTable(
+        EntityMetadata entity,
+        int baseLanguageCode = 1033,
+        string deprecatedPrefix = "Deprecated",
+        IReadOnlyDictionary<string, string>? mappings = null,
+        EntityMetadata? relatedEntity = null)
     {
         var fetcher = CreateFetcher(deprecatedPrefix, mappings);
         var entities = new Dictionary<string, EntityMetadata>(StringComparer.Ordinal) { [entity.LogicalName] = entity };
+        if (relatedEntity is not null)
+        {
+            entities.Add(relatedEntity.LogicalName, relatedEntity);
+        }
+
         return Assert.IsType<TableModel>(Invoke(fetcher, "BuildTableModelFromMetadata", entities, entity, baseLanguageCode));
     }
 
