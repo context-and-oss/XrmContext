@@ -7,18 +7,21 @@ public sealed class RelationshipMetadataAttribute : Attribute
     public string{{ if nullable_types }}?{{ end }} RelatedEntity { get; }
     public string{{ if nullable_types }}?{{ end }} RelatedEntityAttribute { get; }
     public string{{ if nullable_types }}?{{ end }} ThisEntityRole { get; }
+    public string{{ if nullable_types }}?{{ end }} IntersectEntityName { get; }
 
     public RelationshipMetadataAttribute(
         string relationshipType,
         string{{ if nullable_types }}?{{ end }} thisEntityAttribute = null,
         string{{ if nullable_types }}?{{ end }} relatedEntity = null,
         string{{ if nullable_types }}?{{ end }} relatedEntityAttribute = null,
-        string{{ if nullable_types }}?{{ end }} thisEntityRole = null)
+        string{{ if nullable_types }}?{{ end }} thisEntityRole = null,
+        string{{ if nullable_types }}?{{ end }} intersectEntityName = null)
     {
         RelationshipType = relationshipType;
         ThisEntityAttribute = thisEntityAttribute;
         RelatedEntity = relatedEntity;
         RelatedEntityAttribute = relatedEntityAttribute;
         ThisEntityRole = thisEntityRole;
+        IntersectEntityName = intersectEntityName;
     }
 }
