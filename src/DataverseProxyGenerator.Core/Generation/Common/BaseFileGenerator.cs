@@ -30,6 +30,17 @@ public abstract class BaseFileGenerator
         }
     }
 
+    private protected static async Task<string> RenderFileAsync(string templateName, object model, GenerationContext context)
+    {
+        var template = await context.Templates.GetTemplateAsync(templateName);
+        var templateContext = CreateTemplateContext(model, context.Templates);
+
+        // Set the public API's annotations without overriding the consumer's nullable warning policy.
+        var directive = context.NullableTypes ? "#nullable enable annotations" : "#nullable disable annotations";
+        var content = await template.RenderAsync(templateContext);
+        return directive + Environment.NewLine + content;
+    }
+
     /// <summary>
     /// Creates a template context with standard settings and optional TemplateLoader.
     /// </summary>

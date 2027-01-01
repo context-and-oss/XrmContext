@@ -21,9 +21,7 @@ public class XrmContextGenerator : BaseFileGenerator, IFileGenerator<IEnumerable
         var serviceContextName = context.ServiceContextName ?? "Xrm";
 
         var templateModel = XrmContextMapper.MapToTemplateModel(input, context);
-        var template = await context.Templates.GetTemplateAsync("XrmClass.scriban-cs");
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var xrmClassResult = await template.RenderAsync(templateContext);
+        var xrmClassResult = await RenderFileAsync("XrmClass.scriban-cs", templateModel, context);
 
         yield return new GeneratedFile(FilePathHelper.GetXrmContextFilePath(serviceContextName), xrmClassResult);
     }

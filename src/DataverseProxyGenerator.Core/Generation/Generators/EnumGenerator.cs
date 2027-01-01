@@ -26,9 +26,7 @@ public class EnumGenerator : BaseFileGenerator, IFileGenerator<EnumColumnModel>
             version = context.Version,
         };
 
-        var template = await context.Templates.GetTemplateAsync("EnumOptionset.scriban-cs");
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var enumResult = await template.RenderAsync(templateContext);
+        var enumResult = await RenderFileAsync("EnumOptionset.scriban-cs", templateModel, context);
 
         var sanitizedOptionSetName = GenerationUtilities.SanitizeName(input.OptionsetName, "UnknownOptionSet");
         yield return new GeneratedFile(FilePathHelper.GetOptionSetFilePath(sanitizedOptionSetName), enumResult);
