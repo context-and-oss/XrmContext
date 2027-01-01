@@ -25,11 +25,7 @@ public class SingleFileGenerator : BaseFileGenerator, IFileGenerator<(IReadOnlyL
 
         var templateModel = SingleFileMapper.MapToTemplateModel(tablesList, interfaceColumns, tableToInterfaces, customApis, context);
         var templateName = "SingleFile.scriban-cs";
-        var template = await context.Templates.GetTemplateAsync(templateName);
-
-        // Use the same template context creation as other generators
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var content = await template.RenderAsync(templateContext);
+        var content = await RenderFileAsync(templateName, templateModel, context);
 
         yield return new GeneratedFile($"{context.ServiceContextName}.cs", content);
     }

@@ -86,9 +86,13 @@ dotnet xrmcontext --namespace MyCompany.CRM
 | `IntersectMapping` | `object` | Map interface names to arrays of entity logical names | No |
 | `LabelMapping` | `object` | Map unicode characters to readable strings in labels | No |
 
+Each generated C# file starts with `#nullable enable annotations` (`NullableTypes: true`) or `#nullable disable annotations` (`NullableTypes: false`). This keeps the generated reference types annotated or oblivious regardless of the consuming project’s nullable settings, without changing its warning policy.
+
 Generated value-type column properties, including the endpoint GUIDs in native many-to-many (N:N) relationship tables, remain nullable even when `NullableTypes` is `false`, because an SDK entity may omit columns that were not requested. Here, `null` can mean "not loaded into this object"; it does not imply that a persisted relationship can have a missing endpoint.
 
-With `NullableTypes` enabled, file, image, and managed property columns can be `null` when omitted. Required reference-type custom API inputs and outputs are different: reading a missing or null value throws `InvalidOperationException`. Set required inputs before reading them. Optional parameters still return `null` when absent.
+With `NullableTypes` enabled, file, image, and managed property columns can be `null` when omitted.
+
+**Compatibility note:** In both modes, reading a missing or null required reference-type custom API input or output throws `InvalidOperationException`. Previously, `NullableTypes: false` returned `null` in this case. Set required inputs before reading them. Optional parameters still return `null` when absent.
 
 In either mode, alternate-key `Retrieve` throws `InvalidOperationException` if the service response does not contain an entity.
 

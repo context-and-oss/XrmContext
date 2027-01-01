@@ -27,10 +27,7 @@ public class ProxyClassGenerator : BaseFileGenerator, IFileGenerator<(TableModel
             nullable_types = context.NullableTypes,
         };
 
-        var template = await context.Templates.GetTemplateAsync("ProxyClass.scriban-cs");
-
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var result = await template.RenderAsync(templateContext);
+        var result = await RenderFileAsync("ProxyClass.scriban-cs", templateModel, context);
 
         var sanitizedSchemaName = GenerationUtilities.SanitizeName(input.Table.SchemaName);
         yield return new GeneratedFile(FilePathHelper.GetTableFilePath(sanitizedSchemaName), result);

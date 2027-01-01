@@ -235,21 +235,26 @@ public sealed class NullabilityTests
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public async Task GeneratedCode_CompilesAndPreservesMissingAttributeSemantics(bool nullableTypes, bool singleFile)
+    [InlineData(true, true, NullableContextOptions.Enable)]
+    [InlineData(true, false, NullableContextOptions.Enable)]
+    [InlineData(false, true, NullableContextOptions.Enable)]
+    [InlineData(false, false, NullableContextOptions.Enable)]
+    [InlineData(true, true, NullableContextOptions.Disable)]
+    [InlineData(true, false, NullableContextOptions.Disable)]
+    [InlineData(false, true, NullableContextOptions.Disable)]
+    [InlineData(false, false, NullableContextOptions.Disable)]
+    public async Task GeneratedCode_CompilesAndPreservesMissingAttributeSemantics(bool nullableTypes, bool singleFile, NullableContextOptions consumerContext)
     {
         var api = CustomApiGeneratorTests.BuildAllTypesCustomApi("new_TestApi", isFunction: false);
         var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: true, customApis: [api]);
-        var nullableDirective = nullableTypes ? "#nullable enable\n" : "#nullable disable\n";
-        var trees = files.Select(f => CSharpSyntaxTree.ParseText(nullableDirective + f.Content, path: f.Filename)).ToList();
+        var directive = nullableTypes ? "#nullable enable annotations" : "#nullable disable annotations";
+        Assert.All(files, file => Assert.StartsWith(directive, file.Content, StringComparison.Ordinal));
+        var trees = files.Select(f => CSharpSyntaxTree.ParseText(f.Content, path: f.Filename)).ToList();
         trees.Add(CSharpSyntaxTree.ParseText("global using System; global using System.Collections.Generic; global using System.Linq;"));
         var nativeFiles = await Generate(CreateNativeTable(), nullableTypes, singleFile: false, includeInterface: false);
         var nativeTable = nativeFiles.Single(f => f.Filename.EndsWith("NativeRelation.cs", StringComparison.Ordinal));
-        trees.Add(CSharpSyntaxTree.ParseText(nullableDirective + nativeTable.Content, path: nativeTable.Filename));
-        trees.Add(CSharpSyntaxTree.ParseText(nullableDirective +
+        trees.Add(CSharpSyntaxTree.ParseText(nativeTable.Content, path: nativeTable.Filename));
+        trees.Add(CSharpSyntaxTree.ParseText(
             """
             using System;
             using Microsoft.Xrm.Sdk;
@@ -335,25 +340,56 @@ public sealed class NullabilityTests
             .Append(typeof(Entity).Assembly.Location)
             .Distinct(StringComparer.Ordinal)
             .Select(path => MetadataReference.CreateFromFile(path));
+
+        // Dataverse.Client 1.2.27 ships a .NET 9 Microsoft.Xrm.Sdk.dll in its net10.0 folder.
+        // Keep assembly warnings visible so only the known mismatch is accepted below.
+        var assemblyDiagnostics = new Dictionary<string, ReportDiagnostic>(StringComparer.Ordinal) { ["CS1701"] = ReportDiagnostic.Warn };
         var compilation = CSharpCompilation.Create(
             "NullabilityRegression_" + Guid.NewGuid().ToString("N"),
             trees,
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: nullableTypes ? NullableContextOptions.Enable : NullableContextOptions.Disable));
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                generalDiagnosticOption: ReportDiagnostic.Error,
+                nullableContextOptions: consumerContext,
+                specificDiagnosticOptions: assemblyDiagnostics));
 
-        var diagnostics = compilation.GetDiagnostics();
-        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error ||
-            (d.Severity == DiagnosticSeverity.Warning && d.Location.IsInSource));
         using var stream = new MemoryStream();
         var result = compilation.Emit(stream);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        foreach (var warning in result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
+        {
+            Assert.Equal("CS1701", warning.Id);
+            Assert.False(warning.Location.IsInSource);
+            var message = warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Contains("Microsoft.Xrm.Sdk", message, StringComparison.Ordinal);
+            Assert.Contains("System.Linq.Expressions, Version=9.0.0.0", message, StringComparison.Ordinal);
+        }
+
+        var optional = nullableTypes ? NullableAnnotation.Annotated : NullableAnnotation.None;
+        var required = nullableTypes ? NullableAnnotation.NotAnnotated : NullableAnnotation.None;
+        CheckAnnotation("TestEntity", "Name", optional);
+        CheckAnnotation("ITestEntity", "Name", optional);
+        CheckAnnotation("RelationshipMetadataAttribute", "IntersectEntityName", optional);
+        CheckAnnotation("RelationshipMetadataAttribute", "RelationshipType", required);
+        CheckAnnotation("new_TestApiRequest", "StringIn", required);
+        CheckAnnotation("new_TestApiRequest", "EntityIn", optional);
+        CheckAnnotation("new_TestApiResponse", "StringOut", required);
+
+        void CheckAnnotation(string typeName, string propertyName, NullableAnnotation expected)
+        {
+            var type = compilation.GetTypeByMetadataName("TestNamespace." + typeName)!;
+            var property = type.GetMembers(propertyName).OfType<IPropertySymbol>().Single();
+            Assert.Equal(expected, property.NullableAnnotation);
+        }
+
         stream.Position = 0;
         var loadContext = new AssemblyLoadContext(compilation.AssemblyName, isCollectible: true);
         try
         {
             var assembly = loadContext.LoadFromStream(stream);
-            CheckRequiredValue(assembly, "new_TestApiRequest", "StringIn", nullableTypes);
-            CheckRequiredValue(assembly, "new_TestApiResponse", "StringOut", nullableTypes);
+            CheckRequiredValue(assembly, "new_TestApiRequest", "StringIn");
+            CheckRequiredValue(assembly, "new_TestApiResponse", "StringOut");
             var checks = assembly.GetType("GeneratedCodeChecks", throwOnError: true)!;
             checks.GetMethod("CheckColumnSelectors")!.Invoke(null, null);
             var method = checks.GetMethod("CheckMissingAttributes")!;
@@ -365,20 +401,17 @@ public sealed class NullabilityTests
         }
     }
 
-    private static void CheckRequiredValue(System.Reflection.Assembly assembly, string typeName, string propertyName, bool nullableTypes)
+    private static void CheckRequiredValue(System.Reflection.Assembly assembly, string typeName, string propertyName)
     {
         var type = assembly.GetType("TestNamespace." + typeName, throwOnError: true)!;
         var instance = Activator.CreateInstance(type);
         var property = type.GetProperty(propertyName)!;
-        if (nullableTypes)
-        {
-            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => property.GetValue(instance));
-            Assert.IsType<InvalidOperationException>(error.InnerException);
-        }
-        else
-        {
-            Assert.Null(property.GetValue(instance));
-        }
+        var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => property.GetValue(instance));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+
+        property.SetValue(instance, null);
+        error = Assert.Throws<System.Reflection.TargetInvocationException>(() => property.GetValue(instance));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
 
         property.SetValue(instance, "sample");
         Assert.Equal("sample", property.GetValue(instance));

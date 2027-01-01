@@ -1,3 +1,4 @@
+﻿#nullable enable annotations
 using Microsoft.Xrm.Sdk;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;

@@ -27,10 +27,7 @@ public class IntersectionInterfaceGenerator : BaseFileGenerator, IFileGenerator<
             version = context.Version,
         };
 
-        var template = await context.Templates.GetTemplateAsync("IntersectionInterface.scriban-cs");
-
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var interfaceResult = await template.RenderAsync(templateContext);
+        var interfaceResult = await RenderFileAsync("IntersectionInterface.scriban-cs", templateModel, context);
 
         var sanitizedInterfaceName = GenerationUtilities.SanitizeName(input.InterfaceName);
         yield return new GeneratedFile(FilePathHelper.GetIntersectionInterfaceFilePath(sanitizedInterfaceName), interfaceResult);

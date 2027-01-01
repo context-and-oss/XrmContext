@@ -1,5 +1,6 @@
 ﻿{
   enumFile:
+#nullable enable annotations
 using System.Runtime.Serialization;
 
 namespace TestNamespace;
@@ -18,6 +19,7 @@ public enum prefix_ticket_Enum
 }
 ,
   tableFile:
+#nullable enable annotations
 using Microsoft.Xrm.Sdk;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;

@@ -1,5 +1,6 @@
 ﻿{
   request:
+#nullable enable annotations
 namespace TestNamespace;
 
 [System.Runtime.Serialization.DataContractAttribute(Namespace="http://schemas.microsoft.com/xrm/2011/new/")]
@@ -278,6 +279,7 @@ public partial class new_TestApiRequest : Microsoft.Xrm.Sdk.OrganizationRequest
 }
 ,
   response:
+#nullable enable annotations
 namespace TestNamespace;
 
 [System.Runtime.Serialization.DataContractAttribute(Namespace="http://schemas.microsoft.com/xrm/2011/new/")]

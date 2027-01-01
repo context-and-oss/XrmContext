@@ -18,9 +18,7 @@ public class HelperFileGenerator : BaseFileGenerator, IFileGenerator<string>
         ValidateContext(context);
 
         var templateModel = HelperFileMapper.MapToTemplateModel(templateName, context);
-        var template = await context.Templates.GetTemplateAsync($"{templateName}.scriban-cs");
-        var templateContext = CreateTemplateContext(templateModel, context.Templates);
-        var result = await template.RenderAsync(templateContext);
+        var result = await RenderFileAsync($"{templateName}.scriban-cs", templateModel, context);
 
         yield return new GeneratedFile(FilePathHelper.GetHelperFilePath(templateName), result);
     }
