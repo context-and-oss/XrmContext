@@ -12,9 +12,7 @@ public partial class new_TestApiRequest : Microsoft.Xrm.Sdk.OrganizationRequest
         this.RequestName = "new_TestApi";
         this.BoolIn = default(bool);
         this.DecimalIn = default(decimal);
-        this.EntityReferenceIn = default(Microsoft.Xrm.Sdk.EntityReference);
         this.FloatIn = default(double);
-        this.StringIn = default(string);
         this.GuidIn = default(System.Guid);
     }
 
@@ -125,14 +123,12 @@ public partial class new_TestApiRequest : Microsoft.Xrm.Sdk.OrganizationRequest
     {
         get
         {
-            if (this.Parameters.TryGetValue<Microsoft.Xrm.Sdk.EntityReference>("EntityReferenceIn", out var value))
+            if (this.Parameters.TryGetValue<Microsoft.Xrm.Sdk.EntityReference>("EntityReferenceIn", out var value) && value != null)
             {
                 return value;
             }
-            else
-            {
-                return default(Microsoft.Xrm.Sdk.EntityReference);
-            }
+
+            throw new System.InvalidOperationException("Required value 'EntityReferenceIn' is missing.");
         }
         set
         {
@@ -227,14 +223,12 @@ public partial class new_TestApiRequest : Microsoft.Xrm.Sdk.OrganizationRequest
     {
         get
         {
-            if (this.Parameters.TryGetValue<string>("StringIn", out var value))
+            if (this.Parameters.TryGetValue<string>("StringIn", out var value) && value != null)
             {
                 return value;
             }
-            else
-            {
-                return default(string);
-            }
+
+            throw new System.InvalidOperationException("Required value 'StringIn' is missing.");
         }
         set
         {
@@ -331,14 +325,12 @@ public partial class new_TestApiResponse : Microsoft.Xrm.Sdk.OrganizationRespons
     {
         get
         {
-            if (this.Results.TryGetValue<string>("StringOut", out var value))
+            if (this.Results.TryGetValue<string>("StringOut", out var value) && value != null)
             {
                 return value;
             }
-            else
-            {
-                return default(string);
-            }
+
+            throw new System.InvalidOperationException("Required value 'StringOut' is missing.");
         }
         set
         {
@@ -351,14 +343,12 @@ public partial class new_TestApiResponse : Microsoft.Xrm.Sdk.OrganizationRespons
     {
         get
         {
-            if (this.Results.TryGetValue<Microsoft.Xrm.Sdk.Entity>("EntityOut", out var value))
+            if (this.Results.TryGetValue<Microsoft.Xrm.Sdk.Entity>("EntityOut", out var value) && value != null)
             {
                 return value;
             }
-            else
-            {
-                return default(Microsoft.Xrm.Sdk.Entity);
-            }
+
+            throw new System.InvalidOperationException("Required value 'EntityOut' is missing.");
         }
         set
         {

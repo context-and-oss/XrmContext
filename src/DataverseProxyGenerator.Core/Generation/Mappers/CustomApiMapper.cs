@@ -28,6 +28,7 @@ public static class CustomApiMapper
                 description = p.Description,
                 csharp_type = GetCSharpType(p.Type, p.IsOptional, context.NullableTypes),
                 is_optional = p.IsOptional,
+                require_value = context.NullableTypes && !p.IsOptional && IsReferenceType(p.Type),
                 logical_entity_name = p.LogicalEntityName,
                 xml_doc_comment = GetXmlDocComment(p.Description),
             }).ToList(),
@@ -41,6 +42,7 @@ public static class CustomApiMapper
                 description = p.Description,
                 csharp_type = GetCSharpType(p.Type, p.IsOptional, context.NullableTypes),
                 is_optional = p.IsOptional,
+                require_value = context.NullableTypes && !p.IsOptional && IsReferenceType(p.Type),
                 logical_entity_name = p.LogicalEntityName,
                 xml_doc_comment = GetXmlDocComment(p.Description),
             }).ToList(),
@@ -67,6 +69,11 @@ public static class CustomApiMapper
         }
     }
 
+    private static bool IsReferenceType(CustomApiParameterType type) => type is not (
+        CustomApiParameterType.BooleanType or CustomApiParameterType.DateTimeType or
+        CustomApiParameterType.DecimalType or CustomApiParameterType.FloatType or
+        CustomApiParameterType.IntegerType or CustomApiParameterType.GuidType);
+
     public static string GetCSharpType(CustomApiParameterType type, bool isOptional, bool nullableTypes)
     {
         return type switch
@@ -84,7 +91,7 @@ public static class CustomApiMapper
             CustomApiParameterType.StringType => isOptional && nullableTypes ? "string?" : "string",
             CustomApiParameterType.StringArrayType => isOptional && nullableTypes ? "string[]?" : "string[]",
             CustomApiParameterType.GuidType => isOptional ? "System.Guid?" : "System.Guid",
-            _ => "object",
+            _ => isOptional && nullableTypes ? "object?" : "object",
         };
     }
 

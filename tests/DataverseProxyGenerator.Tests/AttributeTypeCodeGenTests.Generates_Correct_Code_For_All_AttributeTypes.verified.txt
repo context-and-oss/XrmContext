@@ -89,9 +89,9 @@ public partial class TestEntity : ExtendedEntity
     /// </summary>
     [AttributeLogicalName("document")]
     [DisplayName("Document")]
-    public byte[] Document
+    public byte[]? Document
     {
-        get => GetAttributeValue<byte[]>("document");
+        get => GetAttributeValue<byte[]?>("document");
         set => SetAttributeValue("document", value);
     }
 
@@ -122,9 +122,9 @@ public partial class TestEntity : ExtendedEntity
     /// </summary>
     [AttributeLogicalName("managedbooleanattribute")]
     [DisplayName("A Managed Boolean Attribute")]
-    public BooleanManagedProperty ManagedBooleanAttribute
+    public BooleanManagedProperty? ManagedBooleanAttribute
     {
-        get => GetAttributeValue<BooleanManagedProperty>("managedbooleanattribute");
+        get => GetAttributeValue<BooleanManagedProperty?>("managedbooleanattribute");
         set => SetAttributeValue("managedbooleanattribute", value);
     }
 
@@ -133,9 +133,9 @@ public partial class TestEntity : ExtendedEntity
     /// </summary>
     [AttributeLogicalName("manageddatetimeattribute")]
     [DisplayName("A Managed DateTime Attribute")]
-    public ManagedProperty<DateTime?> ManagedDateTimeAttribute
+    public ManagedProperty<DateTime?>? ManagedDateTimeAttribute
     {
-        get => GetAttributeValue<ManagedProperty<DateTime?>>("manageddatetimeattribute");
+        get => GetAttributeValue<ManagedProperty<DateTime?>?>("manageddatetimeattribute");
         set => SetAttributeValue("manageddatetimeattribute", value);
     }
 
@@ -204,9 +204,9 @@ public partial class TestEntity : ExtendedEntity
     /// </summary>
     [AttributeLogicalName("profilepic")]
     [DisplayName("Profile Picture")]
-    public byte[] ProfilePic
+    public byte[]? ProfilePic
     {
-        get => GetAttributeValue<byte[]>("profilepic");
+        get => GetAttributeValue<byte[]?>("profilepic");
         set => SetAttributeValue("profilepic", value);
     }
 
@@ -226,9 +226,9 @@ public partial class TestEntity : ExtendedEntity
     /// </summary>
     [AttributeLogicalName("readonlyattribute")]
     [DisplayName("A ReadOnly Attribute")]
-    public ManagedProperty<string> ReadOnlyAttribute
+    public ManagedProperty<string>? ReadOnlyAttribute
     {
-        get => GetAttributeValue<ManagedProperty<string>>("readonlyattribute");
+        get => GetAttributeValue<ManagedProperty<string>?>("readonlyattribute");
         set => SetAttributeValue("readonlyattribute", value);
     }
 

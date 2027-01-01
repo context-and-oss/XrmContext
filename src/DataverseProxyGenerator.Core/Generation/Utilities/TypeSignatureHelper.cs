@@ -27,12 +27,12 @@ public static class TypeSignatureHelper
             EnumColumnModel enumColumnModel => GetEnumTypeSignature(enumColumnModel),
             LookupColumnModel => nullable ? "EntityReference?" : "EntityReference",
             PartyListColumnModel => "IEnumerable<ActivityParty>",
-            FileColumnModel or ImageColumnModel => "byte[]",
+            FileColumnModel or ImageColumnModel => nullable ? "byte[]?" : "byte[]",
             PrimaryIdColumnModel => "Guid?",
-            BooleanManagedColumnModel => "BooleanManagedProperty",
+            BooleanManagedColumnModel => nullable ? "BooleanManagedProperty?" : "BooleanManagedProperty",
             ManagedColumnModel managedColumnModel => GetManagedTypeSignature(managedColumnModel, nullable),
             UniqueIdentifierColumnModel => "Guid?",
-            _ => "object",
+            _ => nullable ? "object?" : "object",
         };
     }
 
@@ -96,7 +96,7 @@ public static class TypeSignatureHelper
     /// Gets the C# type signature for a managed property column.
     /// </summary>
     /// <param name="managedColumn">The managed column model.</param>
-    /// <param name="nullable">Whether nullable reference type annotations are emitted for the inner type. Nullable value types are unaffected.</param>
+    /// <param name="nullable">Whether nullable reference type annotations are emitted for the wrapper and inner type. Nullable value types are unaffected.</param>
     /// <returns>The C# managed property type signature.</returns>
     private static string GetManagedTypeSignature(ManagedColumnModel managedColumn, bool nullable)
     {
@@ -104,6 +104,6 @@ public static class TypeSignatureHelper
             && (nullable || managedColumn.ReturnType != "EntityReference")
             ? managedColumn.ReturnType + "?"
             : managedColumn.ReturnType;
-        return $"ManagedProperty<{innerType}>";
+        return nullable ? $"ManagedProperty<{innerType}>?" : $"ManagedProperty<{innerType}>";
     }
 }

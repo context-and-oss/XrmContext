@@ -27,7 +27,7 @@ public sealed class NullabilityTests
                 "Ratio" => "double?",
                 "TestEntityId" or "RelatedId" => "Guid?",
                 "Status" => "StatusSet?",
-                "ManagedDateTime" => "ManagedProperty<DateTime?>",
+                "ManagedDateTime" => nullableTypes ? "ManagedProperty<DateTime?>?" : "ManagedProperty<DateTime?>",
                 _ => null,
             };
 
@@ -101,7 +101,7 @@ public sealed class NullabilityTests
     }
 
     [Theory]
-    [InlineData(true, "string?", "EntityReference?", "ManagedProperty<EntityReference?>")]
+    [InlineData(true, "string?", "EntityReference?", "ManagedProperty<EntityReference?>?")]
     [InlineData(false, "string", "EntityReference", "ManagedProperty<EntityReference>")]
     public void NullableTypes_OnlyControlsReferenceTypeAnnotations(bool nullableTypes, string stringType, string lookupType, string managedLookupType)
     {
@@ -129,7 +129,8 @@ public sealed class NullabilityTests
         Assert.Contains("set => SetId(\"testentityid\", value);", content, StringComparison.Ordinal);
         Assert.Contains("public StatusSet? Status", content, StringComparison.Ordinal);
         Assert.Contains("public decimal? Revenue", content, StringComparison.Ordinal);
-        Assert.Contains("public ManagedProperty<DateTime?> ManagedDateTime", content, StringComparison.Ordinal);
+        var annotation = nullableTypes ? "?" : string.Empty;
+        Assert.Contains($"public ManagedProperty<DateTime?>{annotation} ManagedDateTime", content, StringComparison.Ordinal);
         Assert.DoesNotContain("?? default", content, StringComparison.Ordinal);
 
         var interfaceContent = singleFile ? content : files.Single(f => f.Filename.EndsWith("ITestEntity.cs", StringComparison.Ordinal)).Content;
@@ -176,7 +177,6 @@ public sealed class NullabilityTests
         Assert.Contains($"public new T{annotation} GetAttributeValue<T>", content, StringComparison.Ordinal);
         Assert.Contains($"GetAttributeValue<Money{annotation}>", content, StringComparison.Ordinal);
         Assert.Contains($"GetAttributeValue<OptionSetValue{annotation}>", content, StringComparison.Ordinal);
-        Assert.Contains($"MemberExpression{annotation} body", content, StringComparison.Ordinal);
         Assert.Contains($"public string{annotation} ThisEntityAttribute", content, StringComparison.Ordinal);
         Assert.Contains($"public string{annotation} RelatedEntity", content, StringComparison.Ordinal);
         Assert.Contains($"public string{annotation} RelatedEntityAttribute", content, StringComparison.Ordinal);
@@ -241,7 +241,8 @@ public sealed class NullabilityTests
     [InlineData(false, false)]
     public async Task GeneratedCode_CompilesAndPreservesMissingAttributeSemantics(bool nullableTypes, bool singleFile)
     {
-        var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: true);
+        var api = CustomApiGeneratorTests.BuildAllTypesCustomApi("new_TestApi", isFunction: false);
+        var files = await Generate(CreateTable(), nullableTypes, singleFile, includeInterface: true, customApis: [api]);
         var nullableDirective = nullableTypes ? "#nullable enable\n" : "#nullable disable\n";
         var trees = files.Select(f => CSharpSyntaxTree.ParseText(nullableDirective + f.Content, path: f.Filename)).ToList();
         trees.Add(CSharpSyntaxTree.ParseText("global using System; global using System.Collections.Generic; global using System.Linq;"));
@@ -303,6 +304,21 @@ public sealed class NullabilityTests
                         && entity.RemoveAttributes(x => x.Revenue);
                 }
 
+                public static void CheckColumnSelectors()
+                {
+                    if (TestEntity.GetColumnName(x => x.Name) != "name" || TestEntity.GetColumnName(x => x.Count) != "count")
+                        throw new InvalidOperationException("Expected logical column names.");
+
+                    try
+                    {
+                        TestEntity.GetColumnName(x => x.Count + 1);
+                        throw new InvalidOperationException("Expected a computed selector to be rejected.");
+                    }
+                    catch (ArgumentException ex) when (ex.ParamName == "lambda")
+                    {
+                    }
+                }
+
                 public static void CompileSelectors(IOrganizationService service)
                 {
                     TestEntity.GetColumnName(x => x.Count);
@@ -326,7 +342,8 @@ public sealed class NullabilityTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: nullableTypes ? NullableContextOptions.Enable : NullableContextOptions.Disable));
 
         var diagnostics = compilation.GetDiagnostics();
-        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error || d.Id is "CS8619" or "CS8620" or "CS8622");
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error ||
+            (d.Severity == DiagnosticSeverity.Warning && d.Location.IsInSource));
         using var stream = new MemoryStream();
         var result = compilation.Emit(stream);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics));
@@ -335,7 +352,10 @@ public sealed class NullabilityTests
         try
         {
             var assembly = loadContext.LoadFromStream(stream);
+            CheckRequiredValue(assembly, "new_TestApiRequest", "StringIn", nullableTypes);
+            CheckRequiredValue(assembly, "new_TestApiResponse", "StringOut", nullableTypes);
             var checks = assembly.GetType("GeneratedCodeChecks", throwOnError: true)!;
+            checks.GetMethod("CheckColumnSelectors")!.Invoke(null, null);
             var method = checks.GetMethod("CheckMissingAttributes")!;
             Assert.True(Assert.IsType<bool>(method.Invoke(null, null)));
         }
@@ -345,7 +365,26 @@ public sealed class NullabilityTests
         }
     }
 
-    private static Task<List<GeneratedFile>> Generate(TableModel table, bool nullableTypes, bool singleFile, bool includeInterface)
+    private static void CheckRequiredValue(System.Reflection.Assembly assembly, string typeName, string propertyName, bool nullableTypes)
+    {
+        var type = assembly.GetType("TestNamespace." + typeName, throwOnError: true)!;
+        var instance = Activator.CreateInstance(type);
+        var property = type.GetProperty(propertyName)!;
+        if (nullableTypes)
+        {
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => property.GetValue(instance));
+            Assert.IsType<InvalidOperationException>(error.InnerException);
+        }
+        else
+        {
+            Assert.Null(property.GetValue(instance));
+        }
+
+        property.SetValue(instance, "sample");
+        Assert.Equal("sample", property.GetValue(instance));
+    }
+
+    private static Task<List<GeneratedFile>> Generate(TableModel table, bool nullableTypes, bool singleFile, bool includeInterface, CustomApiModel[]? customApis = null)
     {
         var mapping = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         if (includeInterface)
@@ -354,7 +393,7 @@ public sealed class NullabilityTests
         }
 
         var config = new XrmGenerationConfig("Output", "TestNamespace", "TestContext", mapping, SingleFile: singleFile, NullableTypes: nullableTypes);
-        return new CSharpProxyGenerator().GenerateCodeAsync(new[] { table }, Array.Empty<CustomApiModel>(), config).ToListAsync().AsTask();
+        return new CSharpProxyGenerator().GenerateCodeAsync(new[] { table }, customApis ?? [], config).ToListAsync().AsTask();
     }
 
     private static TableModel CreateTable()
@@ -395,6 +434,9 @@ public sealed class NullabilityTests
     {
         new PrimaryIdColumnModel { LogicalName = "testentityid", SchemaName = "TestEntityId", DisplayName = "ID" },
         new UniqueIdentifierColumnModel { LogicalName = "relatedid", SchemaName = "RelatedId", DisplayName = "Related ID" },
+        new FileColumnModel { LogicalName = "document", SchemaName = "Document", DisplayName = "Document" },
+        new ImageColumnModel { LogicalName = "profilepic", SchemaName = "ProfilePic", DisplayName = "Profile Picture" },
+        new BooleanManagedColumnModel { LogicalName = "managedboolean", SchemaName = "ManagedBoolean", DisplayName = "Managed Boolean" },
         new IntegerColumnModel { LogicalName = "count", SchemaName = "Count", DisplayName = "Count" },
         new BigIntColumnModel { LogicalName = "bigcount", SchemaName = "BigCount", DisplayName = "Big Count" },
         new BooleanColumnModel { LogicalName = "isactive", SchemaName = "IsActive", DisplayName = "Active" },

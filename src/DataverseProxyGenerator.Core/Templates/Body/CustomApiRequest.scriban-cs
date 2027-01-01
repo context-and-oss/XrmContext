@@ -7,7 +7,7 @@ public partial class {{ api.sanitized_unique_name }}Request : Microsoft.Xrm.Sdk.
     {
         this.RequestName = "{{ api.unique_name }}";
         {{~ for param in api.request_parameters ~}}
-        {{~ if !param.is_optional ~}}
+        {{~ if !param.is_optional && !param.require_value ~}}
         this.{{ param.name }} = default({{ param.csharp_type }});
         {{~ end ~}}
         {{~ end ~}}
@@ -19,14 +19,19 @@ public partial class {{ api.sanitized_unique_name }}Request : Microsoft.Xrm.Sdk.
     {
         get
         {
-            if (this.Parameters.TryGetValue<{{ param.csharp_type }}>("{{ param.unique_name }}", out var value))
+            if (this.Parameters.TryGetValue<{{ param.csharp_type }}>("{{ param.unique_name }}", out var value){{ if param.require_value }} && value != null{{ end }})
             {
                 return value;
             }
+            {{~ if param.require_value ~}}
+
+            throw new System.InvalidOperationException("Required value '{{ param.unique_name }}' is missing.");
+            {{~ else ~}}
             else
             {
                 return default({{ param.csharp_type }});
             }
+            {{~ end ~}}
         }
         set
         {
