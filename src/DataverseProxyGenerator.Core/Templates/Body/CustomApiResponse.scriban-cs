@@ -23,14 +23,19 @@ public partial class {{ api.sanitized_unique_name }}Response : Microsoft.Xrm.Sdk
     {
         get
         {
-            if (this.Results.TryGetValue<{{ prop.csharp_type }}>("{{ prop.unique_name }}", out var value))
+            if (this.Results.TryGetValue<{{ prop.csharp_type }}>("{{ prop.unique_name }}", out var value){{ if prop.require_value }} && value != null{{ end }})
             {
                 return value;
             }
+            {{~ if prop.require_value ~}}
+
+            throw new System.InvalidOperationException("Required value '{{ prop.unique_name }}' is missing.");
+            {{~ else ~}}
             else
             {
                 return default({{ prop.csharp_type }});
             }
+            {{~ end ~}}
         }
         set
         {

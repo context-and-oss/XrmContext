@@ -88,6 +88,10 @@ dotnet xrmcontext --namespace MyCompany.CRM
 
 Generated value-type column properties, including the endpoint GUIDs in native many-to-many (N:N) relationship tables, remain nullable even when `NullableTypes` is `false`, because an SDK entity may omit columns that were not requested. Here, `null` can mean "not loaded into this object"; it does not imply that a persisted relationship can have a missing endpoint.
 
+With `NullableTypes` enabled, file, image, and managed property columns can be `null` when omitted. Required reference-type custom API inputs and outputs are different: reading a missing or null value throws `InvalidOperationException`. Set required inputs before reading them. Optional parameters still return `null` when absent.
+
+In either mode, alternate-key `Retrieve` throws `InvalidOperationException` if the service response does not contain an entity.
+
 ## Local Custom APIs
 
 Generate API classes from XrmPluginCore registrations before synchronization:

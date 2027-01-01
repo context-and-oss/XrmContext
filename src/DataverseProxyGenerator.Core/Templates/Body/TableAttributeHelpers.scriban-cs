@@ -14,13 +14,12 @@ public static class TableAttributeHelpers
     {
         if (lambda == null) throw new ArgumentNullException(nameof(lambda));
 
-        MemberExpression{{ if nullable_types }}?{{ end }} body = lambda.Body as MemberExpression;
-
-        if (body == null)
+        var body = lambda.Body switch
         {
-            UnaryExpression ubody = (UnaryExpression)lambda.Body;
-            body = ubody.Operand as MemberExpression;
-        }
+            MemberExpression member => member,
+            UnaryExpression { Operand: MemberExpression member } => member,
+            _ => throw new ArgumentException("The expression must select a property.", nameof(lambda)),
+        };
 
         var attribute = body.Member.GetCustomAttributes(false)
             .Where(x => x is AttributeLogicalNameAttribute)
@@ -123,6 +122,10 @@ public static class TableAttributeHelpers
             req.ColumnSet = new ColumnSet(columnNames);
         }
 
-        return (service.Execute(req) as Microsoft.Xrm.Sdk.Messages.RetrieveResponse)?.Entity?.ToEntity<T>();
+        return service.Execute(req) switch
+        {
+            Microsoft.Xrm.Sdk.Messages.RetrieveResponse { Entity: Entity entity } => entity.ToEntity<T>(),
+            _ => throw new InvalidOperationException("The retrieve request did not return an entity."),
+        };
     }
 }

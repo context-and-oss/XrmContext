@@ -110,13 +110,14 @@ public class CustomApiGeneratorTests
     }
 
     [Fact]
-    public async Task Request_Initializes_Only_NonOptional_Parameters_In_Constructor()
+    public async Task Request_Initializes_Only_Required_Value_Types_In_Constructor()
     {
         var customApi = new CustomApiModel
         {
             UniqueName = "new_MixedApi",
             RequestParameters = new List<CustomApiParameterModel>
             {
+                new() { UniqueName = "Count", Type = CustomApiParameterType.IntegerType },
                 new() { UniqueName = "Required", Type = CustomApiParameterType.StringType, IsOptional = false },
                 new() { UniqueName = "Optional", Type = CustomApiParameterType.StringType, IsOptional = true },
             },
@@ -125,7 +126,8 @@ public class CustomApiGeneratorTests
         var files = await Generate(customApi).ToListAsync();
         var request = files.Single(f => f.Filename.EndsWith("Request.cs", StringComparison.Ordinal));
 
-        Assert.Contains("this.Required = default(string);", request.Content, StringComparison.Ordinal);
+        Assert.Contains("this.Count = default(int);", request.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("this.Required = default(", request.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("this.Optional = default(", request.Content, StringComparison.Ordinal);
     }
 
@@ -267,7 +269,7 @@ public class CustomApiGeneratorTests
         return new CustomApiGenerator().GenerateAsync(customApi, context);
     }
 
-    private static CustomApiModel BuildAllTypesCustomApi(string uniqueName, bool isFunction)
+    internal static CustomApiModel BuildAllTypesCustomApi(string uniqueName, bool isFunction)
     {
         var parameters = new List<CustomApiParameterModel>
         {
